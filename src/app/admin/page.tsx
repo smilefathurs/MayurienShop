@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useShop, OrderRecord } from '@/context/ShopContext';
-import { CATEGORIES, formatIDR, PRODUCTS, Product } from '@/data/products';
+import { CATEGORIES, CategoryInfo, formatIDR, PRODUCTS, Product } from '@/data/products';
 import { api } from '@/services/api';
 
 type AdminTab = 'overview' | 'orders' | 'products' | 'vouchers' | 'customers' | 'admins';
@@ -76,6 +76,7 @@ export default function AdminDashboardPage() {
 
   // Products state
   const [products, setProducts] = useState<Product[]>(PRODUCTS);
+  const [categoriesList, setCategoriesList] = useState<CategoryInfo[]>(CATEGORIES);
   const [productSearch, setProductSearch] = useState('');
   const [productCatFilter, setProductCatFilter] = useState('all');
   const [productStatusFilter, setProductStatusFilter] = useState<'published' | 'draft' | 'trash' | 'all'>('published');
@@ -119,17 +120,22 @@ export default function AdminDashboardPage() {
     if (!isAdminUser) return;
     setIsRefreshing(true);
     try {
-      const [ordRes, prodRes, vouchRes, usrRes] = await Promise.all([
+      const [ordRes, prodRes, vouchRes, usrRes, catRes] = await Promise.all([
         api.orders.list().catch(() => ({ success: false, orders: [] })),
         api.products.list({ limit: 50, includeAll: true }).catch(() => ({ success: false, products: [] })),
         api.vouchers.listAll().catch(() => ({ success: false, vouchers: [] })),
         api.admin.listUsers().catch(() => ({ success: false, users: [] })),
+        api.categories.list().catch(() => ({ success: false, categories: [] })),
       ]);
 
       if (ordRes.success && ordRes.orders) setOrders(ordRes.orders);
       if (prodRes.success && prodRes.products?.length > 0) setProducts(prodRes.products);
       if (vouchRes.success && vouchRes.vouchers) setVouchers(vouchRes.vouchers);
       if (usrRes.success && usrRes.users) setCustomers(usrRes.users);
+      if (catRes.success && Array.isArray(catRes.categories)) {
+        const validCats = catRes.categories.filter((c) => c.slug !== 'all');
+        if (validCats.length > 0) setCategoriesList(validCats);
+      }
     } finally {
       setIsRefreshing(false);
     }
@@ -952,7 +958,7 @@ export default function AdminDashboardPage() {
                   className="px-3 py-2 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] text-xs font-bold cursor-pointer"
                 >
                   <option value="all">Semua Kategori</option>
-                  {CATEGORIES.map((c) => (
+                  {categoriesList.map((c) => (
                     <option key={c.slug} value={c.slug}>
                       {c.title}
                     </option>

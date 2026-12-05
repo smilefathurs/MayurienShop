@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useShop } from '@/context/ShopContext';
-import { CATEGORIES, formatIDR, Product } from '@/data/products';
+import { CATEGORIES, CategoryInfo, formatIDR, Product } from '@/data/products';
 import { api } from '@/services/api';
 
 interface AdminProductFormProps {
@@ -20,6 +20,16 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitActionRef = useRef<'back' | 'stay'>('back');
+
+  const [categoriesList, setCategoriesList] = useState<CategoryInfo[]>(CATEGORIES);
+  const [isCatModalOpen, setIsCatModalOpen] = useState(false);
+  const [isCreatingCat, setIsCreatingCat] = useState(false);
+  const [newCatForm, setNewCatForm] = useState({
+    title: '',
+    slug: '',
+    subtitle: '',
+    imageUrl: '',
+  });
 
   const [title, setTitle] = useState(initialProduct?.title || '');
   const [shortTitle, setShortTitle] = useState(initialProduct?.shortTitle || '');
@@ -89,6 +99,48 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
   const [status, setStatus] = useState<'published' | 'draft' | 'trash'>(
     initialProduct?.status || 'published'
   );
+
+  useEffect(() => {
+    api.categories
+      .list()
+      .then((res) => {
+        if (res.success && Array.isArray(res.categories)) {
+          const valid = res.categories.filter((c) => c.slug !== 'all');
+          if (valid.length > 0) {
+            setCategoriesList(valid);
+          }
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleCreateCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCatForm.title.trim()) return;
+    setIsCreatingCat(true);
+    try {
+      const res = await api.categories.create({
+        title: newCatForm.title.trim(),
+        slug: newCatForm.slug.trim() || undefined,
+        subtitle: newCatForm.subtitle.trim() || undefined,
+        imageUrl: newCatForm.imageUrl.trim() || undefined,
+      });
+      if (res.success && res.category) {
+        const created = res.category;
+        setCategoriesList((prev) =>
+          prev.some((c) => c.slug === created.slug) ? prev : [...prev, created]
+        );
+        setCategorySlug(created.slug);
+        setNewCatForm({ title: '', slug: '', subtitle: '', imageUrl: '' });
+        setIsCatModalOpen(false);
+        showToast('Kategori Ditambahkan ✅', created.title);
+      } else {
+        showToast('Gagal Membuat Kategori', res.message || 'Coba lagi.', 'warning');
+      }
+    } finally {
+      setIsCreatingCat(false);
+    }
+  };
 
   useEffect(() => {
     if (!initialProduct) return;
@@ -179,7 +231,7 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
 
     try {
       const cat =
-        CATEGORIES.find((c) => c.slug === categorySlug) || CATEGORIES[0];
+        categoriesList.find((c) => c.slug === categorySlug) || categoriesList[0] || CATEGORIES[0];
 
       const highlights = highlightsText
         .split('\n')
@@ -371,15 +423,25 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-bold mb-1.5">
-                  Kategori Produk *
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <label className="block text-xs font-bold">
+                    Kategori Produk *
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setIsCatModalOpen(true)}
+                    className="px-2 py-0.5 rounded-lg bg-[#eaddff] text-[#22055d] border border-[#1c1b1b] text-[10px] font-bold flex items-center gap-0.5 cursor-pointer hover:bg-[#d0bcff] transition-colors"
+                  >
+                    <span className="material-symbols-outlined text-xs">add</span>
+                    Kategori Baru
+                  </button>
+                </div>
                 <select
                   value={categorySlug}
                   onChange={(e) => setCategorySlug(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] dark:border-[#484554] text-xs font-bold cursor-pointer"
                 >
-                  {CATEGORIES.map((c) => (
+                  {categoriesList.map((c) => (
                     <option key={c.slug} value={c.slug}>
                       {c.title}
                     </option>
@@ -925,6 +987,128 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
                 ))}
               </div>
             )}
+          </div>
+        </div>
+      )}
+      {/* Create New Category Modal */}
+      {isCatModalOpen && (
+        <div
+          onClick={() => !isCreatingCat && setIsCatModalOpen(false)}
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-3xl bg-white dark:bg-[#25242d] border-2 border-[#1c1b1b] dark:border-[#484554] neo-shadow p-6 space-y-4"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-[#674ba7] dark:text-[#d0bcff]">
+                  category
+                </span>
+                <h2 className="font-headline font-extrabold text-lg">
+                  Buat Kategori Baru
+                </h2>
+              </div>
+              <button
+                type="button"
+                disabled={isCreatingCat}
+                onClick={() => setIsCatModalOpen(false)}
+                className="p-1.5 rounded-lg border border-[#1c1b1b]/20 text-[#494551] dark:text-[#cbc4d1] hover:bg-[#f6f3f2] dark:hover:bg-[#1b1a22] cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-base">close</span>
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateCategory} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-bold mb-1">Nama Kategori *</label>
+                <input
+                  type="text"
+                  required
+                  minLength={2}
+                  value={newCatForm.title}
+                  onChange={(e) => {
+                    const nextTitle = e.target.value;
+                    const autoSlug = nextTitle
+                      .toLowerCase()
+                      .replace(/[^a-z0-9]+/g, '-')
+                      .replace(/^-+|-+$/g, '');
+                    setNewCatForm((prev) => ({
+                      ...prev,
+                      title: nextTitle,
+                      slug:
+                        prev.slug === '' ||
+                        prev.slug ===
+                          prev.title
+                            .toLowerCase()
+                            .replace(/[^a-z0-9]+/g, '-')
+                            .replace(/^-+|-+$/g, '')
+                          ? autoSlug
+                          : prev.slug,
+                    }));
+                  }}
+                  placeholder="Contoh: Stiker & Dekorasi"
+                  className="w-full px-3 py-2 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] font-semibold"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold mb-1">Slug Kategori</label>
+                <input
+                  type="text"
+                  value={newCatForm.slug}
+                  onChange={(e) =>
+                    setNewCatForm((prev) => ({ ...prev, slug: e.target.value }))
+                  }
+                  placeholder="otomatis-dari-nama"
+                  className="w-full px-3 py-2 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] font-mono text-[11px]"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold mb-1">Subjudul Singkat (Opsional)</label>
+                <input
+                  type="text"
+                  value={newCatForm.subtitle}
+                  onChange={(e) =>
+                    setNewCatForm((prev) => ({ ...prev, subtitle: e.target.value }))
+                  }
+                  placeholder="Contoh: Koleksi stiker vinyl & die-cut estetik"
+                  className="w-full px-3 py-2 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] font-semibold"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold mb-1">URL Gambar Kategori (Opsional)</label>
+                <input
+                  type="url"
+                  value={newCatForm.imageUrl}
+                  onChange={(e) =>
+                    setNewCatForm((prev) => ({ ...prev, imageUrl: e.target.value }))
+                  }
+                  placeholder="https://..."
+                  className="w-full px-3 py-2 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] font-semibold"
+                />
+              </div>
+
+              <div className="pt-2 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={isCreatingCat}
+                  onClick={() => setIsCatModalOpen(false)}
+                  className="px-4 py-2 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] font-bold cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={isCreatingCat}
+                  className="neo-btn px-4 py-2 rounded-xl bg-[#674ba7] text-white border-2 border-[#1c1b1b] font-bold neo-shadow-sm disabled:opacity-50 cursor-pointer"
+                >
+                  {isCreatingCat ? 'Menyimpan...' : 'Buat Kategori'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

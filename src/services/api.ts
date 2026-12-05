@@ -164,6 +164,21 @@ export const api = {
       const res = await fetch(`${API_BASE}/categories`);
       return res.json();
     },
+
+    async create(data: {
+      title: string;
+      slug?: string;
+      catalogLabel?: string;
+      subtitle?: string;
+      imageUrl?: string;
+    }): Promise<{ success: boolean; category?: CategoryInfo; message?: string }> {
+      const res = await fetch(`${API_BASE}/categories`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
+        body: JSON.stringify(data),
+      });
+      return res.json();
+    },
   },
 
   vouchers: {
