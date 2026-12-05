@@ -271,7 +271,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const hasHydrated = useRef(false);
   const [isDark, setIsDark] = useState<boolean>(false);
-  const [cart, setCart] = useState<CartItem[]>(DEFAULT_CART);
+  const [cart, setCart] = useState<CartItem[]>([]);
   const [wishlist, setWishlist] = useState<string[]>([]);
 
   useEffect(() => {
@@ -279,10 +279,16 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const savedTheme = localStorage.getItem('mayurien_theme');
       if (savedTheme === 'dark') setIsDark(true);
 
-      const savedCart = localStorage.getItem('mayurien_cart_v1');
-      if (savedCart) {
-        const parsed = JSON.parse(savedCart);
-        if (Array.isArray(parsed)) setCart(parsed);
+      const token = localStorage.getItem('mayurien_token');
+      if (token) {
+        const savedCart = localStorage.getItem('mayurien_cart_v1');
+        if (savedCart) {
+          const parsed = JSON.parse(savedCart);
+          if (Array.isArray(parsed)) setCart(parsed);
+        }
+      } else {
+        localStorage.removeItem('mayurien_cart_v1');
+        setCart([]);
       }
 
       const savedWishlist = localStorage.getItem('mayurien_wishlist_v1');
@@ -317,7 +323,11 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     if (!hasHydrated.current) return;
     try {
-      localStorage.setItem('mayurien_cart_v1', JSON.stringify(cart));
+      if (localStorage.getItem('mayurien_token')) {
+        localStorage.setItem('mayurien_cart_v1', JSON.stringify(cart));
+      } else {
+        localStorage.removeItem('mayurien_cart_v1');
+      }
     } catch {
       // ignore
     }
@@ -372,6 +382,8 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
           }));
         } else {
           localStorage.removeItem('mayurien_token');
+          localStorage.removeItem('mayurien_cart_v1');
+          setCart([]);
         }
       }).catch(() => {
         // offline fallback
@@ -384,6 +396,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const res = await api.auth.login({ email: emailInput, password: passwordInput });
       if (res.success && res.token && res.user) {
         localStorage.setItem('mayurien_token', res.token);
+        localStorage.setItem('mayurien_cart_v1', JSON.stringify(cart));
         setCurrentUser(res.user);
         setCustomerInfo((prev) => ({
           ...prev,
@@ -433,6 +446,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return true;
       } else if (res.success && res.token && res.user) {
         localStorage.setItem('mayurien_token', res.token);
+        localStorage.setItem('mayurien_cart_v1', JSON.stringify(cart));
         setCurrentUser(res.user);
         setCustomerInfo((prev) => ({
           ...prev,
@@ -455,10 +469,14 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const logout = () => {
     api.auth.logout().catch(() => {});
     localStorage.removeItem('mayurien_token');
+    localStorage.removeItem('mayurien_cart_v1');
+    setCart([]);
+    setAppliedVoucher(null);
+    setVoucherCode('');
     setCurrentUser(null);
     setUserOrders([]);
     setIsAuthModalOpen(false);
-    showToast('Berhasil Keluar', 'Sampai jumpa kembali di MayurienShop! 🌸', 'info');
+    showToast('Berhasil Keluar', 'Keranjang dikosongkan. Sampai jumpa kembali di MayurienShop! 🌸', 'info');
   };
 
   const updateOrderStatus = async (orderId: string, status: string): Promise<boolean> => {
