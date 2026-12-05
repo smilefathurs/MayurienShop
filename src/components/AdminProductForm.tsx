@@ -23,8 +23,11 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
   const submitActionRef = useRef<'back' | 'stay'>('back');
   const submitStatusOverrideRef = useRef<'draft' | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const catFileInputRef = useRef<HTMLInputElement | null>(null);
   const [isCompressingImages, setIsCompressingImages] = useState(false);
   const [compressionSummary, setCompressionSummary] = useState<string | null>(null);
+  const [isCompressingCatImage, setIsCompressingCatImage] = useState(false);
+  const [catCompressionSummary, setCatCompressionSummary] = useState<string | null>(null);
 
   const [categoriesList, setCategoriesList] = useState<CategoryInfo[]>(CATEGORIES);
   const [isCatModalOpen, setIsCatModalOpen] = useState(false);
@@ -137,6 +140,7 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
         );
         setCategorySlug(created.slug);
         setNewCatForm({ title: '', slug: '', subtitle: '', imageUrl: '' });
+        setCatCompressionSummary(null);
         setIsCatModalOpen(false);
         showToast('Kategori Ditambahkan ✅', created.title);
       } else {
@@ -144,6 +148,40 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
       }
     } finally {
       setIsCreatingCat(false);
+    }
+  };
+
+  const handleCategoryImageUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = Array.from(e.target.files || []).find((f) =>
+      f.type.startsWith('image/')
+    );
+    if (!file) return;
+
+    setIsCompressingCatImage(true);
+    setCatCompressionSummary(null);
+
+    try {
+      const result = await compressImageFile(file, {
+        maxDimension: 1200,
+        quality: 0.8,
+      });
+      setNewCatForm((prev) => ({ ...prev, imageUrl: result.dataUrl }));
+      const summary = `Dikompres: ${formatFileSize(
+        result.originalBytes
+      )} → ${formatFileSize(result.compressedBytes)}`;
+      setCatCompressionSummary(summary);
+      showToast('Gambar Kategori Terkompres ✅', summary);
+    } catch (err: any) {
+      showToast(
+        'Gagal Upload Gambar',
+        err?.message || 'Pastikan file gambar valid.',
+        'warning'
+      );
+    } finally {
+      setIsCompressingCatImage(false);
+      if (e.target) e.target.value = '';
     }
   };
 
@@ -1231,15 +1269,69 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
                 />
               </div>
 
-              <div>
-                <label className="block font-bold mb-1">URL Gambar Kategori (Opsional)</label>
+              <div className="space-y-2">
+                <label className="block font-bold">Gambar Kategori (Opsional)</label>
+
                 <input
-                  type="url"
+                  ref={catFileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleCategoryImageUpload}
+                  className="hidden"
+                />
+
+                <div className="flex items-center gap-2.5">
+                  {newCatForm.imageUrl && (
+                    <div className="relative w-12 h-12 rounded-xl overflow-hidden border-2 border-[#1c1b1b] shrink-0 bg-[#f6f3f2] dark:bg-[#1b1a22]">
+                      <img
+                        src={newCatForm.imageUrl}
+                        alt="Preview kategori"
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNewCatForm((prev) => ({ ...prev, imageUrl: '' }));
+                          setCatCompressionSummary(null);
+                        }}
+                        title="Hapus gambar"
+                        className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center cursor-pointer"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={isCompressingCatImage}
+                    onClick={() => catFileInputRef.current?.click()}
+                    className="neo-btn flex-1 py-2 px-3 rounded-xl bg-[#eaddff] text-[#22055d] border-2 border-dashed border-[#674ba7] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[#d0bcff] disabled:opacity-50 transition-colors"
+                  >
+                    <span className="material-symbols-outlined text-base">
+                      {isCompressingCatImage ? 'hourglass_top' : 'cloud_upload'}
+                    </span>
+                    {isCompressingCatImage
+                      ? 'Mengompres gambar...'
+                      : 'Upload Gambar (Auto Kompres)'}
+                  </button>
+                </div>
+
+                {catCompressionSummary && (
+                  <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
+                    <span className="material-symbols-outlined text-sm">compress</span>
+                    {catCompressionSummary}
+                  </p>
+                )}
+
+                <input
+                  type="text"
                   value={newCatForm.imageUrl}
                   onChange={(e) =>
                     setNewCatForm((prev) => ({ ...prev, imageUrl: e.target.value }))
                   }
-                  placeholder="https://..."
+                  placeholder="https://... atau upload gambar di atas"
                   className="w-full px-3 py-2 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] font-semibold"
                 />
               </div>
