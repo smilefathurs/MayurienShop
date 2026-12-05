@@ -37,15 +37,14 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    const { id, tier, points, role } = await req.json();
+    const { id, tier, points } = await req.json();
     if (!id) {
       return NextResponse.json({ success: false, message: 'ID user wajib diisi.' }, { status: 400 });
     }
 
     const updates: Record<string, any> = {};
-    if (tier !== undefined) updates.tier = tier;
+    if (tier === 'Member Reguler' || tier === 'VIP Member') updates.tier = tier;
     if (points !== undefined) updates.points = Math.max(0, Number(points));
-    if (role === 'admin' || role === 'customer') updates.role = role;
 
     const { error } = await supabase
       .from('profiles')

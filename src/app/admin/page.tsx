@@ -433,29 +433,22 @@ export default function AdminDashboardPage() {
       </div>
 
       <div className="pt-2.5 border-t border-[#1c1b1b]/15 dark:border-[#484554] flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
-          <select
-            value={cust.tier}
-            onChange={(e) => handleUpdateCustomer(cust, { tier: e.target.value })}
-            className="px-2.5 py-1 rounded-lg bg-[#f6f3f2] dark:bg-[#1b1a22] border border-[#1c1b1b] text-[11px] font-bold cursor-pointer"
-          >
-            <option value="Member Reguler">Member Reguler</option>
-            <option value="VIP Member">VIP Member</option>
-            <option value="Super Admin">Super Admin</option>
-          </select>
-          <select
-            value={cust.role}
-            onChange={(e) =>
-              handleUpdateCustomer(cust, {
-                role: e.target.value as 'admin' | 'customer',
-              })
-            }
-            className="px-2.5 py-1 rounded-lg bg-[#f6f3f2] dark:bg-[#1b1a22] border border-[#1c1b1b] text-[11px] font-bold cursor-pointer"
-          >
-            <option value="customer">customer</option>
-            <option value="admin">admin</option>
-          </select>
-        </div>
+        {cust.role === 'admin' ? (
+          <span className="px-2.5 py-1 rounded-lg bg-[#eaddff] text-[#22055d] border border-[#1c1b1b] text-[11px] font-bold">
+            {cust.tier}
+          </span>
+        ) : (
+          <div className="flex items-center gap-1.5">
+            <select
+              value={cust.tier}
+              onChange={(e) => handleUpdateCustomer(cust, { tier: e.target.value })}
+              className="px-2.5 py-1 rounded-lg bg-[#f6f3f2] dark:bg-[#1b1a22] border border-[#1c1b1b] text-[11px] font-bold cursor-pointer"
+            >
+              <option value="Member Reguler">Member Reguler</option>
+              <option value="VIP Member">VIP Member</option>
+            </select>
+          </div>
+        )}
 
         <button
           type="button"
