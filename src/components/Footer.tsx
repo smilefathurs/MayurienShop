@@ -1,3 +1,5 @@
+'use client';
+
 import React from 'react';
 import { useShop } from '../context/ShopContext';
 
@@ -180,7 +182,7 @@ export const Footer: React.FC = () => {
         {/* Bottom Copyright */}
         <div className="border-t-2 border-[#1c1b1b]/20 dark:border-[#484554] pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-semibold text-[#494551] dark:text-[#cbc4d1]">
           <p>
-            © 2025 MayurienShop. All rights reserved. Crafted with joy for
+            © 2026 MayurienShop. All rights reserved. Crafted with joy for
             stationery lovers.
           </p>
           <div className="flex gap-6">

@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState, useEffect } from 'react';
 import { useShop } from '../context/ShopContext';
 import { formatIDR } from '../data/products';

@@ -78,8 +78,8 @@ export const CATEGORIES: CategoryInfo[] = [
     title: 'Notebooks & Journal',
     catalogLabel: 'Notebook & Binder',
     subtitle: 'Buku diary, grid binder & refill',
-    countLabel: '42+ Item',
-    count: 14,
+    countLabel: '5 Item Pilihan',
+    count: 5,
     imageUrl:
       'https://lh3.googleusercontent.com/aida-public/AB6AXuD0UEA7KwXMvAYEpBx31OebwfxUDnir2_9LH-GNuSrqCNy8FzSc5IY6-OTULKmaczpNgpvXO5GoapHBP3T6jSD_bbZTeDKnzJkOoaX4zELPYLGKE72x9JYwZLEmdL8f8glSldGnu1AyZwKig94f7bQuxmteB8lW2bwtJ5qXyHunomW9ZrzpnbyaNiDtrYcCacodmQZkO4Oub32dpS-2kXc5GCuSXVqSoB_lwRRY2A',
     accentBg: 'bg-[#eaddff] dark:bg-[#4f348d]',
@@ -90,8 +90,8 @@ export const CATEGORIES: CategoryInfo[] = [
     title: 'Pens & Highlighters',
     catalogLabel: 'Pens, Pencils & Markers',
     subtitle: 'Gel pen pastel, brush pen warna',
-    countLabel: '28+ Item',
-    count: 12,
+    countLabel: '3 Item Pilihan',
+    count: 3,
     imageUrl:
       'https://lh3.googleusercontent.com/aida-public/AB6AXuBc0xpXpy_PFcjIVxjwA6KSs5EAZYd_DVAXxoH2whzHCwQH8l0euvVPGxOVwIU2mZ_W71GXo3DuzvQf6BM3BLILYIFMk_XEz9vosS919bWiCN4sF3MoI_3uVuVHsL4-p1gxwOch6GqI1zGScyKNRFnBh__1tDxQ9iMzMMTBtd0oEZkM7imi63CiQ3zsz8l6SWTPtcRXkaRF5gC-9jG0VMjlI9j_hqEHs0w-TF0LCQ',
     accentBg: 'bg-[#ffd9e3] dark:bg-[#7d244b]',
@@ -102,8 +102,8 @@ export const CATEGORIES: CategoryInfo[] = [
     title: 'Desk Decor Organizers',
     catalogLabel: 'Desk Organizers & Cups',
     subtitle: 'Rak mini, vas keramik, organizer',
-    countLabel: '35+ Item',
-    count: 8,
+    countLabel: '5 Item Pilihan',
+    count: 5,
     imageUrl:
       'https://lh3.googleusercontent.com/aida-public/AB6AXuBIwlLrX3K5XgnBcvi0r2f_aPcJi7Bq7h2HFKqeEjqqGFGRx8hLF-h2h9ocZlQD6bCsIkqVE6R-47R3mV5D9rJZ1OGQiHQBXtjyGw4nzBuiYY-lXNIwhM991OT23OjTAngk_d6j76z4-vkZyjPJf7Nb7IQxhrsaY_0q-ZWCu5FqDgfNGUc38CCOYXWAIOIpPHrjgMF8_Hfc72YxFQkRFyMaebkzM3SEgi1IDOKnhQ',
     accentBg: 'bg-[#ffe081] dark:bg-[#564500]',
@@ -114,8 +114,8 @@ export const CATEGORIES: CategoryInfo[] = [
     title: 'Gift Sets & Pouches',
     catalogLabel: 'Pouch & Gift Hampers',
     subtitle: 'Pouch fluffy, pin enamel, hampers',
-    countLabel: '19+ Item',
-    count: 5,
+    countLabel: '3 Item Pilihan',
+    count: 3,
     imageUrl:
       'https://lh3.googleusercontent.com/aida-public/AB6AXuBUjCil433Dy2-CYl8lASCxeaAgQEX-TUtKP3pl2VRJb0fbaRH616tHPgLCTO_WOpF4jA-ogs1Og6eEHwyQoS8YuS62tpmjje0BjZBwj9OVnFg-TC6iviQTJuglUo-ZRzH8lduZdIzGnjyhd-wSEQbxS38yss-cXV65C5VgQBSvhMiQ30bi-sWP5aIkRqwbeYvcG2w9VkV24512gdTsKgtCfAp84fyaNKXenwII-Q',
     accentBg: 'bg-[#d1fae5] dark:bg-[#065f46]',

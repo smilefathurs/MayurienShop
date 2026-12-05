@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState, useMemo } from 'react';
 import { useShop } from '../context/ShopContext';
 import { PRODUCTS, formatIDR, Product } from '../data/products';
@@ -28,14 +30,18 @@ export const CatalogPage: React.FC = () => {
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [mobileFilterOpen, setMobileFilterOpen] = useState<boolean>(false);
 
-  const catalogCategories = [
-    { slug: 'all', label: 'Semua Kategori', count: 48 },
-    { slug: 'notebooks-journal', label: 'Notebook & Binder', count: 14 },
-    { slug: 'pens-highlighters', label: 'Pens, Pencils & Markers', count: 12 },
-    { slug: 'desk-decor', label: 'Desk Organizers & Cups', count: 8 },
-    { slug: 'sticky-washi', label: 'Sticky Notes & Washi Tape', count: 9 },
-    { slug: 'gift-sets-pouches', label: 'Pouch & Gift Hampers', count: 5 },
-  ];
+  const parsePrice = (val: string): number => {
+    const cleaned = val.replace(/[^0-9]/g, '');
+    return cleaned ? parseInt(cleaned, 10) : 0;
+  };
+
+  const catalogCategories = useMemo(() => [
+    { slug: 'all', label: 'Semua Kategori', count: PRODUCTS.length },
+    { slug: 'notebooks-journal', label: 'Notebook & Binder', count: PRODUCTS.filter((p) => p.categorySlug === 'notebooks-journal').length },
+    { slug: 'pens-highlighters', label: 'Pens, Pencils & Markers', count: PRODUCTS.filter((p) => p.categorySlug === 'pens-highlighters').length },
+    { slug: 'desk-decor', label: 'Desk Organizers & Cups', count: PRODUCTS.filter((p) => p.categorySlug === 'desk-decor').length },
+    { slug: 'gift-sets-pouches', label: 'Pouch & Gift Hampers', count: PRODUCTS.filter((p) => p.categorySlug === 'gift-sets-pouches').length },
+  ], []);
 
   // Prioritize the 8 signature catalog products shown in code__8__fb0be591.html when on page 1 default
   const orderedCatalogBase = useMemo(() => {
@@ -63,6 +69,9 @@ export const CatalogPage: React.FC = () => {
   }, []);
 
   const filteredProducts = useMemo(() => {
+    const minP = parsePrice(minPriceInput);
+    const maxP = parsePrice(maxPriceInput);
+
     return orderedCatalogBase
       .filter((p) => {
         if (searchQuery.trim()) {
@@ -74,11 +83,7 @@ export const CatalogPage: React.FC = () => {
         }
 
         if (selectedCategoryFilter !== 'all') {
-          if (selectedCategoryFilter === 'sticky-washi') {
-            if (!p.categoryLabel.includes('WASHI') && !p.shortTitle.toLowerCase().includes('sticky')) {
-              return false;
-            }
-          } else if (p.categorySlug !== selectedCategoryFilter) {
+          if (p.categorySlug !== selectedCategoryFilter) {
             return false;
           }
         }
@@ -87,6 +92,12 @@ export const CatalogPage: React.FC = () => {
         if (priceRange === '30k-75k' && (p.price < 30000 || p.price > 75000))
           return false;
         if (priceRange === 'over-75k' && p.price <= 75000) return false;
+
+        if (minP > 0 && p.price < minP) return false;
+        if (maxP > 0 && p.price > maxP) return false;
+
+        if (readyStockOnly && p.stock <= 0) return false;
+        if (!includePreOrder && p.isPreOrder) return false;
 
         if (highRatingOnly && p.rating < 4.8) return false;
 
@@ -104,28 +115,30 @@ export const CatalogPage: React.FC = () => {
     searchQuery,
     selectedCategoryFilter,
     priceRange,
+    minPriceInput,
+    maxPriceInput,
+    readyStockOnly,
+    includePreOrder,
     highRatingOnly,
     sortBy,
   ]);
 
   const itemsPerPage = 8;
+  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / itemsPerPage));
   const displayedProducts = useMemo(() => {
-    if (currentPage === 1) {
-      return filteredProducts.slice(0, itemsPerPage);
-    }
-    const start = ((currentPage - 1) * 4) % Math.max(1, filteredProducts.length);
-    const slice = filteredProducts.slice(start, start + itemsPerPage);
-    return slice.length >= 4 ? slice : filteredProducts.slice(0, itemsPerPage);
+    const start = (currentPage - 1) * itemsPerPage;
+    return filteredProducts.slice(start, start + itemsPerPage);
   }, [filteredProducts, currentPage]);
 
   const handleResetFilters = () => {
     setSearchQuery('');
     setSelectedCategoryFilter('all');
     setPriceRange('all');
-    setMinPriceInput('10.000');
-    setMaxPriceInput('150.000');
+    setMinPriceInput('0');
+    setMaxPriceInput('200.000');
     setHighRatingOnly(false);
-    setReadyStockOnly(true);
+    setReadyStockOnly(false);
+    setIncludePreOrder(true);
     setCurrentPage(1);
     showToast('Filter Direset 🔄', 'Menampilkan seluruh koleksi MayurienShop.');
   };
@@ -168,9 +181,7 @@ export const CatalogPage: React.FC = () => {
           <p className="text-[#494551] dark:text-[#cbc4d1] text-sm sm:text-base mt-1 font-medium">
             Menampilkan{' '}
             <strong className="text-[#1c1b1b] dark:text-[#f5f3f7] font-bold tabular-nums">
-              {filteredProducts.length === orderedCatalogBase.length
-                ? 48
-                : filteredProducts.length}
+              {filteredProducts.length}
             </strong>{' '}
             produk pilihan yang bikin aktivitas harianmu lebih ceria.
           </p>
@@ -543,13 +554,11 @@ export const CatalogPage: React.FC = () => {
               <span>
                 Menampilkan{' '}
                 <strong className="text-[#1c1b1b] dark:text-[#f5f3f7] font-bold tabular-nums">
-                  1-{displayedProducts.length}
+                  {filteredProducts.length > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0}-{Math.min(currentPage * itemsPerPage, filteredProducts.length)}
                 </strong>{' '}
                 dari{' '}
                 <strong className="text-[#1c1b1b] dark:text-[#f5f3f7] font-bold tabular-nums">
-                  {filteredProducts.length === orderedCatalogBase.length
-                    ? 48
-                    : filteredProducts.length}
+                  {filteredProducts.length}
                 </strong>{' '}
                 produk
               </span>
@@ -771,7 +780,7 @@ export const CatalogPage: React.FC = () => {
               </span>
               Prev
             </button>
-            {[1, 2, 3, 4].map((page) => (
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
               <button
                 key={page}
                 type="button"
@@ -791,8 +800,9 @@ export const CatalogPage: React.FC = () => {
             ))}
             <button
               type="button"
-              onClick={() => setCurrentPage((p) => Math.min(4, p + 1))}
-              className="neo-btn px-3.5 py-2 rounded-xl bg-[#ffffff] dark:bg-[#25242d] border-2 border-[#1c1b1b] dark:border-[#484554] neo-shadow-sm text-xs font-bold text-[#1c1b1b] dark:text-[#f5f3f7] flex items-center gap-1 hover:bg-[#eaddff] cursor-pointer"
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              disabled={currentPage === totalPages}
+              className="neo-btn px-3.5 py-2 rounded-xl bg-[#ffffff] dark:bg-[#25242d] border-2 border-[#1c1b1b] dark:border-[#484554] neo-shadow-sm text-xs font-bold text-[#1c1b1b] dark:text-[#f5f3f7] flex items-center gap-1 disabled:opacity-50 hover:bg-[#eaddff] cursor-pointer"
             >
               Next
               <span className="material-symbols-outlined text-sm">

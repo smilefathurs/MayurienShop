@@ -1,0 +1,151 @@
+import { Product, CategoryInfo } from '../data/products';
+import { CustomerInfo, CartItem, OrderRecord } from '../context/ShopContext';
+
+const API_BASE = '/api';
+
+function getAuthHeader(): Record<string, string> {
+  try {
+    const token = localStorage.getItem('mayurien_token');
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  } catch {
+    return {};
+  }
+}
+
+export interface UserProfile {
+  id: string;
+  email: string;
+  fullName: string;
+  phone: string;
+  role: string;
+  points: number;
+  tier: string;
+  createdAt?: string;
+}
+
+export const api = {
+  auth: {
+    async register(data: { fullName: string; email: string; password: string; phone?: string }) {
+      const res = await fetch(`${API_BASE}/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      return res.json();
+    },
+
+    async login(data: { email: string; password: string }) {
+      const res = await fetch(`${API_BASE}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      return res.json();
+    },
+
+    async getMe(): Promise<{ success: boolean; user?: UserProfile; orders?: OrderRecord[]; message?: string }> {
+      const res = await fetch(`${API_BASE}/auth/me`, {
+        headers: { ...getAuthHeader() },
+      });
+      return res.json();
+    },
+  },
+
+  products: {
+    async list(params?: {
+      category?: string;
+      q?: string;
+      minPrice?: number;
+      maxPrice?: number;
+      readyStockOnly?: boolean;
+      highRating?: boolean;
+      sort?: string;
+      page?: number;
+      limit?: number;
+    }): Promise<{ success: boolean; products: Product[]; pagination: { total: number; page: number; limit: number; totalPages: number } }> {
+      const query = new URLSearchParams();
+      if (params) {
+        if (params.category && params.category !== 'all') query.set('category', params.category);
+        if (params.q) query.set('q', params.q);
+        if (params.minPrice) query.set('minPrice', String(params.minPrice));
+        if (params.maxPrice) query.set('maxPrice', String(params.maxPrice));
+        if (params.readyStockOnly) query.set('readyStockOnly', 'true');
+        if (params.highRating) query.set('highRating', 'true');
+        if (params.sort) query.set('sort', params.sort);
+        if (params.page) query.set('page', String(params.page));
+        if (params.limit) query.set('limit', String(params.limit));
+      }
+
+      const res = await fetch(`${API_BASE}/products?${query.toString()}`);
+      return res.json();
+    },
+
+    async getBySlug(slug: string): Promise<{ success: boolean; product?: Product; message?: string }> {
+      const res = await fetch(`${API_BASE}/products/${slug}`);
+      return res.json();
+    },
+
+    async updateStock(id: string, stock: number) {
+      const res = await fetch(`${API_BASE}/products/${id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeader(),
+        },
+        body: JSON.stringify({ stock }),
+      });
+      return res.json();
+    },
+  },
+
+  categories: {
+    async list(): Promise<{ success: boolean; categories: CategoryInfo[] }> {
+      const res = await fetch(`${API_BASE}/categories`);
+      return res.json();
+    },
+  },
+
+  vouchers: {
+    async validate(code: string, subtotal: number): Promise<{ success: boolean; voucher?: { code: string; discount: number; minSpend: number }; message?: string }> {
+      const res = await fetch(`${API_BASE}/vouchers/validate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, subtotal }),
+      });
+      return res.json();
+    },
+  },
+
+  orders: {
+    async create(data: {
+      customer: CustomerInfo;
+      items: { productId: string; quantity: number; variantLabel?: string; layoutLabel?: string }[];
+      shippingMethodId: string;
+      shippingCost: number;
+      paymentMethodId: string;
+      voucherCode?: string;
+    }): Promise<{ success: boolean; order?: OrderRecord; message?: string }> {
+      const res = await fetch(`${API_BASE}/orders`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeader(),
+        },
+        body: JSON.stringify(data),
+      });
+      return res.json();
+    },
+
+    async list(): Promise<{ success: boolean; orders: OrderRecord[]; message?: string }> {
+      const res = await fetch(`${API_BASE}/orders`, {
+        headers: { ...getAuthHeader() },
+      });
+      return res.json();
+    },
+
+    async getById(orderId: string): Promise<{ success: boolean; order?: OrderRecord; message?: string }> {
+      const res = await fetch(`${API_BASE}/orders/${orderId}`);
+      return res.json();
+    },
+  },
+};

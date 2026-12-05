@@ -1,4 +1,7 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+'use client';
+
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import { useRouter, usePathname } from 'next/navigation';
 import {
   PRODUCTS,
   Product,
@@ -6,6 +9,7 @@ import {
   PAYMENT_OPTIONS,
   formatIDR,
 } from '../data/products';
+import { api, UserProfile } from '../services/api';
 
 export type ScreenName =
   | 'home'
@@ -112,6 +116,13 @@ interface ShopContextValue {
   cartCompareSubtotal: number;
   storeAutomaticDiscount: number;
   cartItemCount: number;
+  currentUser: UserProfile | null;
+  isAuthModalOpen: boolean;
+  setIsAuthModalOpen: (open: boolean) => void;
+  userOrders: OrderRecord[];
+  login: (email: string, pass: string) => Promise<boolean>;
+  register: (fullName: string, email: string, pass: string, phone?: string) => Promise<boolean>;
+  logout: () => void;
 }
 
 const DEFAULT_CART: CartItem[] = [
@@ -227,18 +238,62 @@ const DEFAULT_ORDER: OrderRecord = {
 
 const ShopContext = createContext<ShopContextValue | undefined>(undefined);
 
-export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [screen, setScreen] = useState<ScreenName>('home');
-  const [selectedProductSlug, setSelectedProductSlug] = useState<string>(PRODUCTS[0].slug);
+const getScreenFromPath = (pathname: string): { screen: ScreenName; slug?: string } => {
+  if (!pathname || pathname === '/') return { screen: 'home' };
+  if (pathname.startsWith('/catalog')) return { screen: 'catalog' };
+  if (pathname.startsWith('/product/')) {
+    const slug = pathname.replace('/product/', '').split('/')[0];
+    return { screen: 'product-detail', slug };
+  }
+  if (pathname.startsWith('/cart')) return { screen: 'cart' };
+  if (pathname.startsWith('/checkout')) return { screen: 'checkout' };
+  if (pathname.startsWith('/order-confirmation')) return { screen: 'order-confirmation' };
+  return { screen: 'home' };
+};
 
-  const [isDark, setIsDark] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem('mayurien_theme');
-      return saved === 'dark';
-    } catch {
-      return false;
+export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const router = useRouter();
+  const pathname = usePathname() || '/';
+  const routeInfo = getScreenFromPath(pathname);
+  const screen = routeInfo.screen;
+
+  const [selectedProductSlug, setSelectedProductSlug] = useState<string>(
+    routeInfo.slug || PRODUCTS[0].slug
+  );
+
+  useEffect(() => {
+    if (routeInfo.slug) {
+      setSelectedProductSlug(routeInfo.slug);
     }
-  });
+  }, [routeInfo.slug]);
+
+  const hasHydrated = useRef(false);
+  const [isDark, setIsDark] = useState<boolean>(false);
+  const [cart, setCart] = useState<CartItem[]>(DEFAULT_CART);
+  const [wishlist, setWishlist] = useState<string[]>([]);
+
+  useEffect(() => {
+    try {
+      const savedTheme = localStorage.getItem('mayurien_theme');
+      if (savedTheme === 'dark') setIsDark(true);
+
+      const savedCart = localStorage.getItem('mayurien_cart_v1');
+      if (savedCart) {
+        const parsed = JSON.parse(savedCart);
+        if (Array.isArray(parsed)) setCart(parsed);
+      }
+
+      const savedWishlist = localStorage.getItem('mayurien_wishlist_v1');
+      if (savedWishlist) {
+        const parsed = JSON.parse(savedWishlist);
+        if (Array.isArray(parsed)) setWishlist(parsed);
+      }
+    } catch {
+      // ignore storage errors
+    } finally {
+      hasHydrated.current = true;
+    }
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -247,6 +302,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } else {
       root.classList.remove('dark');
     }
+    if (!hasHydrated.current) return;
     try {
       localStorage.setItem('mayurien_theme', isDark ? 'dark' : 'light');
     } catch {
@@ -256,20 +312,8 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const toggleTheme = () => setIsDark((prev) => !prev);
 
-  const [cart, setCart] = useState<CartItem[]>(() => {
-    try {
-      const saved = localStorage.getItem('mayurien_cart_v1');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch {
-      // fallback
-    }
-    return DEFAULT_CART;
-  });
-
   useEffect(() => {
+    if (!hasHydrated.current) return;
     try {
       localStorage.setItem('mayurien_cart_v1', JSON.stringify(cart));
     } catch {
@@ -277,7 +321,14 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [cart]);
 
-  const [wishlist, setWishlist] = useState<string[]>(['prod-1', 'prod-3']);
+  useEffect(() => {
+    if (!hasHydrated.current) return;
+    try {
+      localStorage.setItem('mayurien_wishlist_v1', JSON.stringify(wishlist));
+    } catch {
+      // ignore
+    }
+  }, [wishlist]);
   const [voucherCode, setVoucherCode] = useState<string>('GEMAS15');
   const [appliedVoucher, setAppliedVoucher] = useState<{
     code: string;
@@ -298,7 +349,107 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
   const [lastOrder, setLastOrder] = useState<OrderRecord>(DEFAULT_ORDER);
   const [isQrisModalOpen, setIsQrisModalOpen] = useState<boolean>(false);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
+  const [userOrders, setUserOrders] = useState<OrderRecord[]>([]);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  // Load user profile on startup if token exists
+  useEffect(() => {
+    const token = localStorage.getItem('mayurien_token');
+    if (token) {
+      api.auth.getMe().then((res) => {
+        if (res.success && res.user) {
+          setCurrentUser(res.user);
+          if (res.orders) setUserOrders(res.orders);
+          setCustomerInfo((prev) => ({
+            ...prev,
+            fullName: res.user!.fullName,
+            email: res.user!.email,
+            phone: res.user!.phone || prev.phone,
+          }));
+        } else {
+          localStorage.removeItem('mayurien_token');
+        }
+      }).catch(() => {
+        // offline fallback
+      });
+    }
+  }, []);
+
+  const login = async (emailInput: string, passwordInput: string): Promise<boolean> => {
+    try {
+      const res = await api.auth.login({ email: emailInput, password: passwordInput });
+      if (res.success && res.token && res.user) {
+        localStorage.setItem('mayurien_token', res.token);
+        setCurrentUser(res.user);
+        setCustomerInfo((prev) => ({
+          ...prev,
+          fullName: res.user.fullName,
+          email: res.user.email,
+          phone: res.user.phone || prev.phone,
+        }));
+        showToast(
+          `Halo, ${res.user.fullName}! 💜`,
+          `Status: ${res.user.tier} (${res.user.points} Poin ✨)`,
+          'success'
+        );
+        // Fetch orders
+        api.auth.getMe().then((meRes) => {
+          if (meRes.success && meRes.orders) setUserOrders(meRes.orders);
+        });
+        return true;
+      } else {
+        showToast('Gagal Masuk', res.message || 'Email atau password salah.', 'warning');
+        return false;
+      }
+    } catch {
+      showToast('Koneksi Gagal', 'Server sedang offline, silakan coba lagi.', 'warning');
+      return false;
+    }
+  };
+
+  const register = async (
+    fullNameInput: string,
+    emailInput: string,
+    passwordInput: string,
+    phoneInput?: string
+  ): Promise<boolean> => {
+    try {
+      const res = await api.auth.register({
+        fullName: fullNameInput,
+        email: emailInput,
+        password: passwordInput,
+        phone: phoneInput,
+      });
+      if (res.success && res.token && res.user) {
+        localStorage.setItem('mayurien_token', res.token);
+        setCurrentUser(res.user);
+        setCustomerInfo((prev) => ({
+          ...prev,
+          fullName: res.user.fullName,
+          email: res.user.email,
+          phone: res.user.phone || prev.phone,
+        }));
+        showToast('Pendaftaran Berhasil! 🎉', 'Selamat bergabung di keluarga MayurienShop!', 'success');
+        return true;
+      } else {
+        showToast('Pendaftaran Gagal', res.message || 'Cek kembali data pendaftaranmu.', 'warning');
+        return false;
+      }
+    } catch {
+      showToast('Koneksi Gagal', 'Server sedang offline, silakan coba lagi.', 'warning');
+      return false;
+    }
+  };
+
+  const logout = () => {
+    localStorage.removeItem('mayurien_token');
+    setCurrentUser(null);
+    setUserOrders([]);
+    setIsAuthModalOpen(false);
+    showToast('Berhasil Keluar', 'Sampai jumpa kembali di MayurienShop! 🌸', 'info');
+  };
 
   const showToast = (
     title: string,
@@ -317,10 +468,19 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const navigateTo = (targetScreen: ScreenName, productSlug?: string) => {
-    if (productSlug) {
-      setSelectedProductSlug(productSlug);
+    const slugToUse = productSlug || (targetScreen === 'product-detail' ? selectedProductSlug : undefined);
+    if (slugToUse) {
+      setSelectedProductSlug(slugToUse);
     }
-    setScreen(targetScreen);
+
+    const targetPath =
+      targetScreen === 'product-detail' && slugToUse
+        ? `/product/${slugToUse}`
+        : targetScreen === 'home'
+        ? '/'
+        : `/${targetScreen}`;
+
+    router.push(targetPath);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -434,27 +594,45 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
   };
 
-  const applyVoucherCode = (rawCode: string) => {
+  const applyVoucherCode = async (rawCode: string) => {
     const code = rawCode.trim().toUpperCase();
     setVoucherCode(code);
     if (!code) {
       showToast('Kode Voucher Kosong', 'Masukkan kode promo seperti GEMAS15 atau GEMAS.', 'warning');
       return;
     }
-    if (code === 'GEMAS15' || code === 'GEMAS' || code === 'MAYURIEN') {
-      const discount = code === 'GEMAS' ? 12000 : 15000;
-      setAppliedVoucher({ code, discount });
-      showToast(
-        `Voucher ${code} Terpasang! 🎉`,
-        `Hore! Kamu hemat ${formatIDR(discount)} untuk pesanan ini.`
-      );
-    } else {
-      showToast(
-        'Voucher Tidak Ditemukan',
-        'Coba gunakan kode promo aktif: GEMAS15 atau GEMAS ✨',
-        'warning'
-      );
+
+    try {
+      const res = await api.vouchers.validate(code, cartSubtotal);
+      if (res.success && res.voucher) {
+        setAppliedVoucher({ code: res.voucher.code, discount: res.voucher.discount });
+        showToast(
+          `Voucher ${res.voucher.code} Terpasang! 🎉`,
+          `Hore! Kamu hemat ${formatIDR(res.voucher.discount)} untuk pesanan ini.`
+        );
+        return;
+      } else if (res.message) {
+        showToast('Voucher Tidak Berlaku', res.message, 'warning');
+        return;
+      }
+    } catch {
+      // offline fallback
+      if (code === 'GEMAS15' || code === 'GEMAS' || code === 'MAYURIEN') {
+        const discount = code === 'GEMAS' ? 12000 : 15000;
+        setAppliedVoucher({ code, discount });
+        showToast(
+          `Voucher ${code} Terpasang! 🎉`,
+          `Hore! Kamu hemat ${formatIDR(discount)} untuk pesanan ini.`
+        );
+        return;
+      }
     }
+
+    showToast(
+      'Voucher Tidak Ditemukan',
+      'Coba gunakan kode promo aktif: GEMAS15 atau GEMAS ✨',
+      'warning'
+    );
   };
 
   const removeVoucher = () => {
@@ -471,27 +649,84 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const storeAutomaticDiscount = Math.max(0, cartCompareSubtotal - cartSubtotal);
   const cartItemCount = cart.reduce((acc, item) => acc + item.quantity, 0);
 
-  const placeOrder = () => {
+  const placeOrder = async () => {
     const shippingOption =
       SHIPPING_OPTIONS.find((s) => s.id === selectedShippingId) ||
       SHIPPING_OPTIONS[0];
-    const subtotal = cartSubtotal > 0 ? cartSubtotal : 197000;
-    const voucherDiscount = appliedVoucher ? appliedVoucher.discount : 0;
     const shippingCost = shippingOption.price;
+
+    try {
+      const payload = {
+        customer: customerInfo,
+        items: cart.map((c) => ({
+          productId: c.productId,
+          quantity: c.quantity,
+          variantLabel: c.variantLabel,
+          layoutLabel: c.layoutLabel,
+        })),
+        shippingMethodId: selectedShippingId,
+        shippingCost,
+        paymentMethodId: selectedPaymentId,
+        voucherCode: appliedVoucher?.code,
+      };
+
+      const res = await api.orders.create(payload);
+      if (res.success && res.order) {
+        setLastOrder(res.order);
+        setCart([]);
+        setIsQrisModalOpen(false);
+        navigateTo('order-confirmation');
+        showToast(
+          'Hore! Pesanan Berhasil Dibuat! 🎉✨',
+          `Nomor Pesanan ${res.order.orderId} telah terverifikasi di server.`
+        );
+        // Refresh orders & user points
+        api.auth.getMe().then((meRes) => {
+          if (meRes.success) {
+            if (meRes.user) setCurrentUser(meRes.user);
+            if (meRes.orders) setUserOrders(meRes.orders);
+          }
+        });
+        return;
+      }
+    } catch {
+      // offline fallback handled below
+    }
+
+    // Client-side fallback if backend unreachable
+    const subtotal = cartSubtotal > 0 ? cartSubtotal : 0;
+    const voucherDiscount = appliedVoucher ? appliedVoucher.discount : 0;
     const serviceFee = 1000;
     const grandTotal = Math.max(0, subtotal - voucherDiscount + shippingCost + serviceFee);
 
+    const now = new Date();
+    const dateStr = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+    const randomSuffix = String(Math.floor(Math.random() * 9000) + 1000);
+    const orderId = `#MS-${dateStr}-${randomSuffix}`;
+
+    const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    const hours = String(now.getHours()).padStart(2, '0');
+    const minutes = String(now.getMinutes()).padStart(2, '0');
+    const createdAt = `${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()}, ${hours}:${minutes} WIB`;
+
+    const etaDays = shippingOption.id.includes('instant') ? 1 : shippingOption.id.includes('express') ? 2 : 3;
+    const eta = new Date(now.getTime() + etaDays * 24 * 60 * 60 * 1000);
+    const estimatedArrival = `${days[eta.getDay()]}, ${eta.getDate()} ${months[eta.getMonth()]} ${eta.getFullYear()}`;
+
+    const trackingNumber = `JP${String(Math.floor(Math.random() * 9000000000) + 1000000000)}`;
+
     const newOrder: OrderRecord = {
-      orderId: '#MS-20261108-0001',
-      createdAt: '8 November 2026, 14:28 WIB',
-      estimatedArrival: 'Senin, 9 November 2026',
-      trackingNumber: 'JP9823102448',
+      orderId,
+      createdAt,
+      estimatedArrival,
+      trackingNumber,
       customer: customerInfo,
       shippingMethodId: selectedShippingId,
       paymentMethodId: selectedPaymentId,
-      items: cart.length > 0 ? [...cart] : DEFAULT_ORDER.items,
+      items: cart.length > 0 ? [...cart] : [],
       subtotal,
-      voucherCode: appliedVoucher?.code || 'GEMAS15',
+      voucherCode: appliedVoucher?.code || '',
       voucherDiscount,
       shippingCost,
       serviceFee,
@@ -499,6 +734,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
 
     setLastOrder(newOrder);
+    setCart([]);
     setIsQrisModalOpen(false);
     navigateTo('order-confirmation');
     showToast(
@@ -549,6 +785,13 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
         cartCompareSubtotal,
         storeAutomaticDiscount,
         cartItemCount,
+        currentUser,
+        isAuthModalOpen,
+        setIsAuthModalOpen,
+        userOrders,
+        login,
+        register,
+        logout,
       }}
     >
       {children}

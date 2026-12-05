@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState, useEffect } from 'react';
 import { useShop } from '../context/ShopContext';
 import {
@@ -6,15 +8,18 @@ import {
   formatIDR,
 } from '../data/products';
 
-export const ProductDetailPage: React.FC = () => {
+export const ProductDetailPage: React.FC<{ slug?: string }> = ({ slug }) => {
   const {
-    selectedProduct,
+    selectedProduct: contextProduct,
     navigateTo,
     addToCart,
     wishlist,
     toggleWishlist,
     setSelectedCategoryFilter,
   } = useShop();
+
+  const selectedProduct =
+    (slug ? PRODUCTS.find((p) => p.slug === slug) : undefined) || contextProduct;
 
   const [activeImageIndex, setActiveImageIndex] = useState<number>(0);
   const [selectedColor, setSelectedColor] = useState<string>(
@@ -47,53 +52,16 @@ export const ProductDetailPage: React.FC = () => {
     ? selectedProduct.compareAtPrice - selectedProduct.price
     : 0;
 
-  // Signature 4 related recommendations from code__8__fd918d2c.html
-  const relatedItems = [
-    {
-      product: PRODUCTS.find((p) => p.id === 'prod-14') || PRODUCTS[3],
-      displayTitle: 'Pastel Dual-Tip Highlighter Set (6 Colors)',
-      displayCategory: 'Pens & Highlighters',
-      displayPrice: 42000,
-      comparePrice: undefined,
-      rating: 4.9,
-      badge: 'Terlaris',
-      badgeClass: 'bg-[#ffe081] text-[#231b00]',
-      img: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDiCWa-DeGMli4CiDct9hROFWv3nYMK1g-gi_wQf0ja7z8KauBZnDQ4BGMPInWnvM3PB7u_-WBSlzv8eZg3_24sIBhq-V6li-M0maURpxaeMdfx4-U-uWvNuB4T7PYzAE0nHh66h9zG5kKEkZKR-IIONvIi7XqxE5HsvgCBsmN3WGB8Do9k0YPa188W5xOLR7flXAs_hiH1CH0kjIJ_MD36dRk4kYOyGVDHNsUOrw',
-    },
-    {
-      product: PRODUCTS.find((p) => p.id === 'prod-5') || PRODUCTS[4],
-      displayTitle: 'Cloud & Star Grid Washi Tape Roll (Set of 3)',
-      displayCategory: 'Stickers & Washi',
-      displayPrice: 24500,
-      comparePrice: undefined,
-      rating: 5.0,
-      badge: 'Baru!',
-      badgeClass: 'bg-[#eaddff] text-[#22055d]',
-      img: 'https://lh3.googleusercontent.com/aida-public/AB6AXuA21QzdzHbcLrqMDhSyFaLKg6N19PRnbpwHj1ugEILRqYN2IwRYtGGPDKsDFLJqfazhjzCJtvrU6yqgeZ7N47KhAio_is_UpdPhyl1cEtquWPrFURhAQWjbENBctTIQjmghe_d8PEIDpssXRrkxAgAPXQP22n184lvXOEyqwTA2qqIqfFrj1umMBxxDy0pWnIWdNS7hedpyDXzOFK7K68ob5_hNHqnrDGgVsBXFlA',
-    },
-    {
-      product: PRODUCTS.find((p) => p.id === 'prod-9') || PRODUCTS[8],
-      displayTitle: 'Macaron Mini Desk Drawer Organizer',
-      displayCategory: 'Desk Decor',
-      displayPrice: 55000,
-      comparePrice: 65000,
-      rating: 4.8,
-      badge: 'Hemat 15%',
-      badgeClass: 'bg-[#ffd9e3] text-[#3e0020]',
-      img: 'https://lh3.googleusercontent.com/aida-public/AB6AXuAZBzu-wR8qCZwVaQUCOL2_0UPISqHkUXycOISutw5pwdCEk4BPyXwN2svFumqWo9-GqOgPTiWFRAdKSVAUF1-RWEHAsfpX_SfC8TJcPfSCovtpgSNvQmkb3Vl0AdMjrldhooOB1pQxXqHdMEa2NtkYLoocxUdF5_-GYhlvRCmfwM4Kzl0jgu6-M3RoHMu5jkkZJtcgZbNRYKDzf5r4tUdNvxSOwQ9x-TTDxMlbvA',
-    },
-    {
-      product: PRODUCTS.find((p) => p.id === 'prod-2') || PRODUCTS[1],
-      displayTitle: 'Smooth Gel Pen 0.5mm Pastel Pack (5 Pcs)',
-      displayCategory: 'Pens & Highlighters',
-      displayPrice: 35000,
-      comparePrice: undefined,
-      rating: 4.9,
-      badge: undefined,
-      badgeClass: '',
-      img: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBI-FdUAo8fSLvZnrb9oksGlr9I6TcURFNDpzD8HRTaLYwHPxpOxyswEztv31HRx33WfhhS3ROaLdurJCwM_zBPopTnONw7l10oDZH4sjkULN9C3vv46SzJgpODuqL71QSojk2qwJuupgFKl1QC6D10sj6jlIjn9MDHI4B5A4kF24kEzLXzKf0crKELaUuVLa5baQKCYgY8qybTeqqTYmu3PPrHR8yKhwrW3MtArw',
-    },
-  ];
+  // Dynamic related products based on same category or curated recommendations
+  const relatedProducts = React.useMemo(() => {
+    const sameCat = PRODUCTS.filter(
+      (p) => p.categorySlug === selectedProduct.categorySlug && p.id !== selectedProduct.id
+    );
+    const otherCat = PRODUCTS.filter(
+      (p) => p.categorySlug !== selectedProduct.categorySlug && p.id !== selectedProduct.id
+    );
+    return [...sameCat, ...otherCat].slice(0, 4);
+  }, [selectedProduct.id, selectedProduct.categorySlug]);
 
   const handleBuyNow = () => {
     addToCart(selectedProduct, quantity, selectedColor, selectedLayout);
@@ -124,7 +92,7 @@ export const ProductDetailPage: React.FC = () => {
           }}
           className="hover:text-[#674ba7] dark:hover:text-[#d0bcff] cursor-pointer"
         >
-          Stationery &amp; Planners
+          {selectedProduct.categoryLabel}
         </button>
         <span className="text-[#ccc4d1]">/</span>
         <span className="text-[#1c1b1b] dark:text-[#f5f3f7] font-bold truncate">
@@ -226,10 +194,10 @@ export const ProductDetailPage: React.FC = () => {
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center gap-2">
               <span className="px-3 py-1 rounded-lg bg-[#eaddff] dark:bg-[#4f348d] text-[#22055d] dark:text-[#eaddff] border-2 border-[#1c1b1b] dark:border-[#d0bcff] text-xs font-bold tracking-wide uppercase">
-                Notebooks &amp; Planners
+                {selectedProduct.categoryLabel}
               </span>
               <span className="text-xs font-bold text-[#494551] dark:text-[#cbc4d1]">
-                SKU: MYR-PLN-025
+                SKU: MYR-{selectedProduct.categorySlug.split('-')[0].toUpperCase()}-{selectedProduct.id.replace('prod-', '').padStart(3, '0')}
               </span>
             </div>
 
@@ -698,26 +666,26 @@ export const ProductDetailPage: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {relatedItems.map((item, idx) => (
+          {relatedProducts.map((relProduct) => (
             <article
-              key={`${item.product.id}-${idx}`}
+              key={relProduct.id}
               className="group rounded-2xl bg-[#ffffff] dark:bg-[#25242d] border-2 border-[#1c1b1b] dark:border-[#484554] neo-shadow overflow-hidden flex flex-col justify-between transition-transform hover:-translate-y-1"
             >
               <div>
                 <div className="relative aspect-square bg-[#f6f3f2] dark:bg-[#1b1a22] border-b-2 border-[#1c1b1b] dark:border-[#484554] overflow-hidden">
-                  {item.badge && (
+                  {relProduct.badgeText && (
                     <span
-                      className={`absolute top-3 left-3 z-10 px-2.5 py-1 rounded-full ${item.badgeClass} border border-[#1c1b1b] font-headline font-bold text-[11px]`}
+                      className="absolute top-3 left-3 z-10 px-2.5 py-1 rounded-full bg-[#ffe081] text-[#231b00] border border-[#1c1b1b] font-headline font-bold text-[11px]"
                     >
-                      {item.badge}
+                      {relProduct.badgeText}
                     </span>
                   )}
                   <img
-                    src={item.img}
-                    alt={item.displayTitle}
+                    src={relProduct.imageUrl}
+                    alt={relProduct.shortTitle}
                     referrerPolicy="no-referrer"
                     onClick={() =>
-                      navigateTo('product-detail', item.product.slug)
+                      navigateTo('product-detail', relProduct.slug)
                     }
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 cursor-pointer"
                   />
@@ -725,23 +693,23 @@ export const ProductDetailPage: React.FC = () => {
 
                 <div className="p-4">
                   <div className="flex items-center justify-between text-xs font-bold text-[#494551] dark:text-[#cbc4d1] mb-1">
-                    <span>{item.displayCategory}</span>
+                    <span>{relProduct.categoryLabel}</span>
                     <span className="flex items-center gap-0.5 text-[#1c1b1b] dark:text-[#f5f3f7] tabular-nums">
                       <span className="material-symbols-outlined text-sm text-[#caa82c] dark:text-[#ffe081] icon-filled">
                         star
                       </span>
-                      {item.rating.toFixed(1)}
+                      {relProduct.rating.toFixed(1)}
                     </span>
                   </div>
                   <h3 className="font-headline font-bold text-base text-[#1c1b1b] dark:text-[#f5f3f7] line-clamp-2 group-hover:text-[#674ba7] dark:group-hover:text-[#d0bcff]">
                     <button
                       type="button"
                       onClick={() =>
-                        navigateTo('product-detail', item.product.slug)
+                        navigateTo('product-detail', relProduct.slug)
                       }
                       className="text-left cursor-pointer"
                     >
-                      {item.displayTitle}
+                      {relProduct.shortTitle}
                     </button>
                   </h3>
                 </div>
@@ -750,18 +718,18 @@ export const ProductDetailPage: React.FC = () => {
               <div className="px-4 pb-4 pt-2 flex items-center justify-between">
                 <div>
                   <span className="font-headline font-bold text-lg text-[#674ba7] dark:text-[#d0bcff] tabular-nums">
-                    {formatIDR(item.displayPrice)}
+                    {formatIDR(relProduct.price)}
                   </span>
-                  {item.comparePrice && (
+                  {relProduct.compareAtPrice && (
                     <span className="text-xs text-[#494551]/70 line-through block tabular-nums">
-                      {formatIDR(item.comparePrice)}
+                      {formatIDR(relProduct.compareAtPrice)}
                     </span>
                   )}
                 </div>
                 <button
                   type="button"
-                  onClick={() => addToCart(item.product, 1)}
-                  aria-label={`Tambah ${item.displayTitle} ke Keranjang`}
+                  onClick={() => addToCart(relProduct, 1)}
+                  aria-label={`Tambah ${relProduct.shortTitle} ke Keranjang`}
                   className="neo-btn w-9 h-9 rounded-xl bg-[#eaddff] dark:bg-[#4f348d] text-[#22055d] dark:text-[#eaddff] border-2 border-[#1c1b1b] flex items-center justify-center hover:bg-[#674ba7] hover:text-white transition-colors cursor-pointer"
                 >
                   <span className="material-symbols-outlined text-lg">

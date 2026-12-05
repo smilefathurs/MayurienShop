@@ -1,10 +1,21 @@
+'use client';
+
 import React, { useState } from 'react';
 import { useShop } from '../context/ShopContext';
-import { PRODUCTS, formatIDR } from '../data/products';
+import { PRODUCTS, SHIPPING_OPTIONS, formatIDR } from '../data/products';
 
 export const OrderConfirmationPage: React.FC = () => {
   const { lastOrder, navigateTo, addToCart, showToast } = useShop();
   const [trackingModalOpen, setTrackingModalOpen] = useState(false);
+
+  const selectedShipping =
+    SHIPPING_OPTIONS.find((s) => s.id === lastOrder.shippingMethodId) ||
+    SHIPPING_OPTIONS[0];
+
+  const totalItemCount = lastOrder.items.reduce(
+    (acc, item) => acc + item.quantity,
+    0
+  );
 
   const retroTvProduct =
     PRODUCTS.find((p) => p.slug === 'retro-tv-sticky-note-dispenser') ||
@@ -280,10 +291,10 @@ export const OrderConfirmationPage: React.FC = () => {
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <span className="font-headline font-bold text-sm text-[#1c1b1b] dark:text-[#f5f3f7]">
-                      J&amp;T Express Regular
+                      {selectedShipping.name}
                     </span>
                     <span className="px-2 py-0.5 rounded bg-[#ffd9e3] dark:bg-[#7d244b] text-[#3e0020] dark:text-[#ffd9e3] text-[10px] font-bold">
-                      Termurah
+                      {selectedShipping.badgeText}
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-[#494551] dark:text-[#cbc4d1]">
@@ -371,12 +382,12 @@ export const OrderConfirmationPage: React.FC = () => {
                       Rincian Produk Dipesan
                     </h2>
                     <p className="text-xs font-medium text-[#494551] dark:text-[#cbc4d1]">
-                      3 Item Utama + 1 Hadiah Spesial Unboxing
+                      {totalItemCount} Item Utama + 1 Hadiah Spesial Unboxing
                     </p>
                   </div>
                 </div>
                 <span className="px-3 py-1 rounded-full bg-[#f0eded] dark:bg-[#25242d] text-[#1c1b1b] dark:text-[#f5f3f7] border border-[#1c1b1b]/30 dark:border-[#484554] text-xs font-bold tabular-nums">
-                  Total: 4 Barang
+                  Total: {totalItemCount + 1} Barang
                 </span>
               </div>
 
@@ -464,24 +475,26 @@ export const OrderConfirmationPage: React.FC = () => {
 
               <div className="space-y-2.5 text-sm">
                 <div className="flex justify-between text-[#494551] dark:text-[#cbc4d1] font-medium">
-                  <span>Subtotal Produk (3 item)</span>
+                  <span>Subtotal Produk ({totalItemCount} item)</span>
                   <span className="font-bold text-[#1c1b1b] dark:text-[#f5f3f7] tabular-nums">
                     {formatIDR(lastOrder.subtotal)}
                   </span>
                 </div>
-                <div className="flex justify-between text-[#9b3e64] dark:text-[#fe8eb7] font-bold">
-                  <span className="flex items-center gap-1.5">
-                    Potongan Voucher
-                    <span className="px-1.5 py-0.5 rounded bg-[#ffd9e3] dark:bg-[#7d244b] text-[#3e0020] dark:text-[#ffd9e3] text-[10px]">
-                      {lastOrder.voucherCode}
+                {lastOrder.voucherDiscount > 0 && (
+                  <div className="flex justify-between text-[#9b3e64] dark:text-[#fe8eb7] font-bold">
+                    <span className="flex items-center gap-1.5">
+                      Potongan Voucher
+                      <span className="px-1.5 py-0.5 rounded bg-[#ffd9e3] dark:bg-[#7d244b] text-[#3e0020] dark:text-[#ffd9e3] text-[10px]">
+                        {lastOrder.voucherCode}
+                      </span>
                     </span>
-                  </span>
-                  <span className="tabular-nums">
-                    -{formatIDR(lastOrder.voucherDiscount)}
-                  </span>
-                </div>
+                    <span className="tabular-nums">
+                      -{formatIDR(lastOrder.voucherDiscount)}
+                    </span>
+                  </div>
+                )}
                 <div className="flex justify-between text-[#494551] dark:text-[#cbc4d1] font-medium">
-                  <span>Ongkos Kirim (J&amp;T Regular)</span>
+                  <span>Ongkos Kirim ({selectedShipping.name})</span>
                   <span className="font-bold text-[#1c1b1b] dark:text-[#f5f3f7] tabular-nums">
                     {formatIDR(lastOrder.shippingCost)}
                   </span>

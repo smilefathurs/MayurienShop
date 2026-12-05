@@ -1,0 +1,33 @@
+export function formatProductRow(row: any) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    slug: row.slug,
+    title: row.title,
+    shortTitle: row.short_title,
+    categorySlug: row.category_slug,
+    categoryLabel: row.category_label,
+    badgeText: row.badge_text || undefined,
+    badgeStyle: row.badge_style || undefined,
+    secondBadgeText: row.second_badge_text || undefined,
+    price: row.price,
+    compareAtPrice: row.compare_at_price || undefined,
+    rating: row.rating,
+    reviewCount: row.review_count,
+    soldCount: row.sold_count,
+    stock: row.stock,
+    stockNote: row.stock_note || undefined,
+    shortSubtitle: row.short_subtitle,
+    description: row.description,
+    highlights: JSON.parse(row.highlights || '[]'),
+    imageUrl: row.image_url,
+    gallery: JSON.parse(row.gallery || '[]'),
+    colorVariants: JSON.parse(row.color_variants || '[]'),
+    layoutVariants: row.layout_variants ? JSON.parse(row.layout_variants) : undefined,
+    specs: JSON.parse(row.specs || '[]'),
+    isTrending: Boolean(row.is_trending),
+    isNewArrival: Boolean(row.is_new_arrival),
+    isPreOrder: Boolean(row.is_pre_order),
+    createdAt: row.created_at,
+  };
+}

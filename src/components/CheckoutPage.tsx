@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState } from 'react';
 import { useShop } from '../context/ShopContext';
 import {
@@ -5,33 +7,6 @@ import {
   PAYMENT_OPTIONS,
   formatIDR,
 } from '../data/products';
-
-const CHECKOUT_SHOWCASE_ITEMS = [
-  {
-    id: 'chk-1',
-    title: 'Dreamy Pastel Hardcover Journal A5',
-    variant: 'Varian: Lilac Bloom · Qty: 1',
-    price: 89000,
-    imageUrl:
-      'https://lh3.googleusercontent.com/aida-public/AB6AXuAgVttFZvF3XJyRa3gkDE37HlAcgI5Li6i1yUc-yY7Vg2SmxornMOZMSFkrTGEGqZMkSoVwVP7FBL0yO-Du39Wo7wq-jDcUed75iVh9lJMAgiifbK36xVT2w4bfCnhzwZfMzMb-e1Rlr8uOuI1YjFH4VC1Df-LdQR2BCdOWzwnX6_qYa-d0HaF6Il_W6rkJRDRGfenY1Xzui4_TO5pi0MZmpKeuJ1atvqpjVvs73A',
-  },
-  {
-    id: 'chk-2',
-    title: 'Mochi Retractable Gel Pen (Set of 6)',
-    variant: 'Varian: Sweet Macaron · Qty: 1',
-    price: 65000,
-    imageUrl:
-      'https://lh3.googleusercontent.com/aida-public/AB6AXuDo8vja2KDFB4okTa3LBTv_AuvZf0Vo8z7HwUS0sov4iGlJfMWeGSA8mrQ-EJ1vdQAmS3CM8ahJz-ttGunXMpBpwaMlvhqrR1tDQbTrnhk7FTU7LOmOOF0oAUrSy-JfqnGVYvZopqKPbTGuMLaUNYT7Ed-P1wpJKxUyvCuDxkeedJXHwuv6iFopATHz-MCVn1KeyXsg0SX07k5WMdqTLSe5TpHJ_CVstZa4B-ZFiA',
-  },
-  {
-    id: 'chk-3',
-    title: 'Sparkle Hologram Die-Cut Sticker Pack',
-    variant: 'Varian: Celestial Bunny · Qty: 1',
-    price: 43000,
-    imageUrl:
-      'https://lh3.googleusercontent.com/aida-public/AB6AXuBlYEg4IOqCWOYke7mUIRcOerLBkbumrfq9YvAajIE35D6Z7vjED6pTfQXA7UPQwgudsQFDlUNAV2udLO8GpcRvLleIBYpEaw8hxYhMFjxQ377OJjJ7Sr5tyDkeFsQ38Lo3J4Zo3CfxTydGkKS9UaAvNOdhvEJeoDH7mbRtbPpt0sxG5Wl879Oj3um6JkiOIcjWVgdhiDjgEHw39mA2Ivtu978XUZ6AxLpap4nMBQ',
-  },
-];
 
 export const CheckoutPage: React.FC = () => {
   const {
@@ -47,17 +22,18 @@ export const CheckoutPage: React.FC = () => {
     isQrisModalOpen,
     setIsQrisModalOpen,
     showToast,
+    cart,
+    cartSubtotal,
+    cartItemCount,
   } = useShop();
-
-  const [useShowcaseItems, setUseShowcaseItems] = useState<boolean>(true);
 
   const selectedShipping =
     SHIPPING_OPTIONS.find((s) => s.id === selectedShippingId) ||
     SHIPPING_OPTIONS[0];
 
-  const subtotal = 197000;
+  const subtotal = cartSubtotal;
   const shippingCost = selectedShipping.price;
-  const voucherDiscount = appliedVoucher ? appliedVoucher.discount : 15000;
+  const voucherDiscount = appliedVoucher ? appliedVoucher.discount : 0;
   const serviceFee = 1000;
   const grandTotal = subtotal + shippingCost - voucherDiscount + serviceFee;
 
@@ -517,18 +493,14 @@ export const CheckoutPage: React.FC = () => {
                 <h2 className="font-headline text-xl font-bold text-[#1c1b1b] dark:text-[#f5f3f7]">
                   Rincian Pesanan
                 </h2>
-                <button
-                  type="button"
-                  onClick={() => setUseShowcaseItems((prev) => !prev)}
-                  className="px-2.5 py-1 rounded-full bg-[#ffd9e3] dark:bg-[#7d244b] text-[#3e0020] dark:text-[#ffd9e3] font-headline font-bold text-xs border border-[#1c1b1b] tabular-nums cursor-pointer"
-                >
-                  3 Item
-                </button>
+                <span className="px-2.5 py-1 rounded-full bg-[#ffd9e3] dark:bg-[#7d244b] text-[#3e0020] dark:text-[#ffd9e3] font-headline font-bold text-xs border border-[#1c1b1b] tabular-nums">
+                  {cartItemCount} Item
+                </span>
               </div>
 
               {/* Cart Items List inside Summary */}
               <div className="space-y-3.5 mb-5">
-                {CHECKOUT_SHOWCASE_ITEMS.map((item) => (
+                {cart.length > 0 ? cart.map((item) => (
                   <div
                     key={item.id}
                     className="flex items-center gap-3.5 p-2.5 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border border-[#1c1b1b]/15 dark:border-[#484554]"
@@ -544,17 +516,23 @@ export const CheckoutPage: React.FC = () => {
                         {item.title}
                       </h3>
                       <p className="text-xs text-[#494551] dark:text-[#cbc4d1]">
-                        {item.variant}
+                        Varian: {item.variantLabel} · Qty: {item.quantity}
                       </p>
                       <p className="font-headline font-bold text-sm text-[#674ba7] dark:text-[#d0bcff] tabular-nums mt-0.5">
-                        {formatIDR(item.price)}
+                        {formatIDR(item.price * item.quantity)}
                       </p>
                     </div>
                   </div>
-                ))}
+                )) : (
+                  <div className="text-center py-4 text-sm text-[#494551] dark:text-[#cbc4d1]">
+                    <span className="material-symbols-outlined text-2xl mb-2 block">shopping_cart</span>
+                    Keranjang kosong. <button type="button" onClick={() => navigateTo('catalog')} className="text-[#674ba7] dark:text-[#d0bcff] font-bold underline cursor-pointer">Belanja dulu yuk!</button>
+                  </div>
+                )}
               </div>
 
               {/* Promo Voucher Applied Box */}
+              {appliedVoucher && (
               <div className="p-3 rounded-xl bg-[#ffe081]/35 dark:bg-[#2a2736] border-2 border-[#1c1b1b] dark:border-[#484554] mb-5 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   <span className="material-symbols-outlined text-[#674ba7] dark:text-[#d0bcff]">
@@ -562,10 +540,10 @@ export const CheckoutPage: React.FC = () => {
                   </span>
                   <div>
                     <p className="text-xs font-extrabold text-[#1c1b1b] dark:text-[#f5f3f7]">
-                      Voucher: GEMAS15
+                      Voucher: {appliedVoucher.code}
                     </p>
                     <p className="text-[11px] font-semibold text-[#9b3e64] dark:text-[#fe8eb7]">
-                      Hemat Rp 15.000 aktif!
+                      Hemat {formatIDR(appliedVoucher.discount)} aktif!
                     </p>
                   </div>
                 </div>
@@ -573,6 +551,7 @@ export const CheckoutPage: React.FC = () => {
                   Terpasang
                 </span>
               </div>
+              )}
 
               {/* Cost Breakdown */}
               <div className="space-y-2.5 text-sm border-t-2 border-dashed border-[#1c1b1b]/20 dark:border-[#484554] pt-4 mb-5">
@@ -589,7 +568,7 @@ export const CheckoutPage: React.FC = () => {
                   </span>
                 </div>
                 <div className="flex justify-between text-[#9b3e64] dark:text-[#fe8eb7] font-bold">
-                  <span>Potongan Voucher (GEMAS15)</span>
+                  <span>Potongan Voucher{appliedVoucher ? ` (${appliedVoucher.code})` : ''}</span>
                   <span className="tabular-nums">
                     -{formatIDR(voucherDiscount)}
                   </span>
@@ -632,13 +611,6 @@ export const CheckoutPage: React.FC = () => {
                   </span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={placeOrder}
-                  className="w-full py-2 rounded-xl text-xs font-bold text-[#674ba7] dark:text-[#d0bcff] hover:underline cursor-pointer"
-                >
-                  Simulasi Lunas Instan → Lihat Halaman Konfirmasi Pesanan ✨
-                </button>
               </div>
 
               {/* Security & Guarantee Footer */}

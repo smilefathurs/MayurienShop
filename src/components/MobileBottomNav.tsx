@@ -1,3 +1,5 @@
+'use client';
+
 import React from 'react';
 import { useShop, ScreenName } from '../context/ShopContext';
 

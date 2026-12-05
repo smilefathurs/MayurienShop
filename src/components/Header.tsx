@@ -1,5 +1,7 @@
+'use client';
+
 import React, { useState } from 'react';
-import { useShop, ScreenName } from '../context/ShopContext';
+import { useShop } from '../context/ShopContext';
 import { formatIDR } from '../data/products';
 
 export const Header: React.FC = () => {
@@ -16,14 +18,16 @@ export const Header: React.FC = () => {
     setSelectedCategoryFilter,
     applyVoucherCode,
     showToast,
+    currentUser,
+    setIsAuthModalOpen,
   } = useShop();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const displayCartTotal =
     cartSubtotal > 0
-      ? Math.max(0, cartSubtotal - (appliedVoucher ? 12000 : 0))
-      : 185000;
+      ? Math.max(0, cartSubtotal - (appliedVoucher ? appliedVoucher.discount : 0))
+      : 0;
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -39,14 +43,7 @@ export const Header: React.FC = () => {
     applyVoucherCode('GEMAS');
   };
 
-  const screenPills: { id: ScreenName; label: string; icon: string }[] = [
-    { id: 'home', label: '1. Beranda', icon: 'home' },
-    { id: 'catalog', label: '2. Katalog', icon: 'storefront' },
-    { id: 'product-detail', label: '3. Detail Produk', icon: 'menu_book' },
-    { id: 'cart', label: '4. Keranjang', icon: 'shopping_bag' },
-    { id: 'checkout', label: '5. Checkout', icon: 'local_shipping' },
-    { id: 'order-confirmation', label: '6. Selesai ✨', icon: 'celebration' },
-  ];
+
 
   return (
     <>
@@ -190,20 +187,19 @@ export const Header: React.FC = () => {
               </span>
             </button>
 
-            {/* User Profile Button */}
+            {/* User Profile / Auth Button */}
             <button
               type="button"
-              onClick={() =>
-                showToast(
-                  'Halo, Nadia Putri! 💜',
-                  'Status Akun: Member VIP Mayurien (Poin: 1.250 ✨)',
-                  'info'
-                )
-              }
+              onClick={() => setIsAuthModalOpen(true)}
               aria-label="Akun Saya"
-              className="neo-btn h-10 w-10 shrink-0 rounded-full bg-[#eaddff] dark:bg-[#4f348d] text-[#22055d] dark:text-[#eaddff] border-2 border-[#1c1b1b] dark:border-[#d0bcff] neo-shadow-sm hidden sm:flex items-center justify-center cursor-pointer"
+              title={currentUser ? `Akun: ${currentUser.fullName}` : 'Masuk / Daftar Akun'}
+              className="neo-btn h-10 w-10 shrink-0 rounded-full bg-[#eaddff] dark:bg-[#4f348d] text-[#22055d] dark:text-[#eaddff] border-2 border-[#1c1b1b] dark:border-[#d0bcff] neo-shadow-sm hidden sm:flex items-center justify-center cursor-pointer font-headline font-bold text-sm"
             >
-              <span className="material-symbols-outlined text-xl leading-none">person</span>
+              {currentUser ? (
+                <span>{currentUser.fullName.charAt(0).toUpperCase()}</span>
+              ) : (
+                <span className="material-symbols-outlined text-xl leading-none">person</span>
+              )}
             </button>
 
             {/* Mobile Hamburger Button */}
@@ -217,41 +213,6 @@ export const Header: React.FC = () => {
                 {mobileMenuOpen ? 'close' : 'menu'}
               </span>
             </button>
-          </div>
-        </div>
-
-        {/* Interactive Screen Switcher Bar (Allows 1-click preview of all 6 designed screens) */}
-        <div className="bg-[#f6f3f2] dark:bg-[#14131a] border-t border-[#1c1b1b]/15 dark:border-[#484554]/60 py-1.5 overflow-x-auto">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-1.5 shrink-0">
-              <span className="inline-flex items-center gap-1 font-headline font-bold text-[#674ba7] dark:text-[#d0bcff] px-2 py-0.5 rounded-md bg-[#eaddff]/60 dark:bg-[#4f348d]/40 border border-[#1c1b1b]/20 dark:border-[#d0bcff]/30">
-                <span className="material-symbols-outlined text-xs">view_carousel</span>
-                Layar App:
-              </span>
-              {screenPills.map((item) => {
-                const isActive = screen === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => navigateTo(item.id)}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer shrink-0 ${
-                      isActive
-                        ? 'bg-[#674ba7] dark:bg-[#d0bcff] text-white dark:text-[#22055d] border border-[#1c1b1b] shadow-[1px_1px_0px_#1c1b1b]'
-                        : 'text-[#494551] dark:text-[#cbc4d1] hover:bg-[#eaddff]/50 dark:hover:bg-[#2a2933]'
-                    }`}
-                  >
-                    <span className="material-symbols-outlined text-[14px]">
-                      {item.icon}
-                    </span>
-                    <span>{item.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-            <span className="hidden xl:inline text-[11px] font-semibold text-[#494551] dark:text-[#cbc4d1] shrink-0">
-              Mode: {isDark ? '🌙 Dark Mode' : '☀️ Light Mode'}
-            </span>
           </div>
         </div>
 
@@ -271,26 +232,50 @@ export const Header: React.FC = () => {
               />
             </form>
             <div className="grid grid-cols-2 gap-2">
-              {screenPills.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    navigateTo(item.id);
-                    setMobileMenuOpen(false);
-                  }}
-                  className={`flex items-center gap-2 px-3 py-2.5 rounded-xl font-headline font-bold text-xs border-2 border-[#1c1b1b] dark:border-[#484554] ${
-                    screen === item.id
-                      ? 'bg-[#eaddff] dark:bg-[#4f348d] text-[#22055d] dark:text-[#eaddff]'
-                      : 'bg-[#fcf9f8] dark:bg-[#1b1a22]'
-                  }`}
-                >
-                  <span className="material-symbols-outlined text-base">
-                    {item.icon}
-                  </span>
-                  {item.label}
-                </button>
-              ))}
+              <button
+                type="button"
+                onClick={() => { navigateTo('home'); setMobileMenuOpen(false); }}
+                className={`flex items-center gap-2 px-3 py-2.5 rounded-xl font-headline font-bold text-xs border-2 border-[#1c1b1b] dark:border-[#484554] ${
+                  screen === 'home'
+                    ? 'bg-[#eaddff] dark:bg-[#4f348d] text-[#22055d] dark:text-[#eaddff]'
+                    : 'bg-[#fcf9f8] dark:bg-[#1b1a22]'
+                }`}
+              >
+                <span className="material-symbols-outlined text-base">home</span>
+                Home
+              </button>
+              <button
+                type="button"
+                onClick={() => { setSelectedCategoryFilter('all'); navigateTo('catalog'); setMobileMenuOpen(false); }}
+                className={`flex items-center gap-2 px-3 py-2.5 rounded-xl font-headline font-bold text-xs border-2 border-[#1c1b1b] dark:border-[#484554] ${
+                  screen === 'catalog'
+                    ? 'bg-[#eaddff] dark:bg-[#4f348d] text-[#22055d] dark:text-[#eaddff]'
+                    : 'bg-[#fcf9f8] dark:bg-[#1b1a22]'
+                }`}
+              >
+                <span className="material-symbols-outlined text-base">storefront</span>
+                Shop
+              </button>
+              <button
+                type="button"
+                onClick={() => { navigateTo('cart'); setMobileMenuOpen(false); }}
+                className={`flex items-center gap-2 px-3 py-2.5 rounded-xl font-headline font-bold text-xs border-2 border-[#1c1b1b] dark:border-[#484554] ${
+                  screen === 'cart'
+                    ? 'bg-[#eaddff] dark:bg-[#4f348d] text-[#22055d] dark:text-[#eaddff]'
+                    : 'bg-[#fcf9f8] dark:bg-[#1b1a22]'
+                }`}
+              >
+                <span className="material-symbols-outlined text-base">shopping_bag</span>
+                Keranjang
+              </button>
+              <button
+                type="button"
+                onClick={() => { setSelectedCategoryFilter('notebooks-journal'); navigateTo('catalog'); setMobileMenuOpen(false); }}
+                className="flex items-center gap-2 px-3 py-2.5 rounded-xl font-headline font-bold text-xs border-2 border-[#1c1b1b] dark:border-[#484554] bg-[#fcf9f8] dark:bg-[#1b1a22]"
+              >
+                <span className="material-symbols-outlined text-base">category</span>
+                Kategori
+              </button>
             </div>
           </div>
         )}
