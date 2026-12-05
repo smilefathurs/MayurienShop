@@ -65,6 +65,7 @@ export default function AdminDashboardPage() {
   const [productSearch, setProductSearch] = useState('');
   const [productCatFilter, setProductCatFilter] = useState('all');
   const [productStatusFilter, setProductStatusFilter] = useState<'published' | 'draft' | 'trash' | 'all'>('published');
+  const [lowStockOnly, setLowStockOnly] = useState(false);
 
   // Vouchers state
   const [vouchers, setVouchers] = useState<VoucherRow[]>([]);
@@ -172,6 +173,7 @@ export default function AdminDashboardPage() {
     return products.filter((p) => {
       const st = p.status || 'published';
       if (productStatusFilter !== 'all' && st !== productStatusFilter) return false;
+      if (lowStockOnly && p.stock >= 15) return false;
       if (productCatFilter !== 'all' && p.categorySlug !== productCatFilter) return false;
       if (productSearch.trim()) {
         const q = productSearch.toLowerCase();
@@ -184,7 +186,7 @@ export default function AdminDashboardPage() {
       }
       return true;
     });
-  }, [products, productSearch, productCatFilter, productStatusFilter]);
+  }, [products, productSearch, productCatFilter, productStatusFilter, lowStockOnly]);
 
   const filteredCustomers = useMemo(() => {
     return customers.filter((c) => {
@@ -371,10 +373,10 @@ export default function AdminDashboardPage() {
 
   const navItems: { id: AdminTab; label: string; icon: string; badge?: number }[] = [
     { id: 'overview', label: 'Ringkasan', icon: 'dashboard' },
-    { id: 'orders', label: 'Pesanan', icon: 'receipt_long', badge: analytics.pendingActionCount },
-    { id: 'products', label: 'Produk & Stok', icon: 'inventory_2', badge: analytics.lowStockProducts.length },
-    { id: 'vouchers', label: 'Voucher & Promo', icon: 'confirmation_number' },
-    { id: 'customers', label: 'Pelanggan', icon: 'group' },
+    { id: 'orders', label: 'Pesanan', icon: 'receipt_long', badge: analytics.totalOrders },
+    { id: 'products', label: 'Produk & Stok', icon: 'inventory_2', badge: products.length },
+    { id: 'vouchers', label: 'Voucher & Promo', icon: 'confirmation_number', badge: vouchers.length },
+    { id: 'customers', label: 'Pelanggan', icon: 'group', badge: customers.length },
   ];
 
   return (
@@ -835,6 +837,21 @@ export default function AdminDashboardPage() {
                 </button>
               );
             })}
+            <button
+              type="button"
+              onClick={() => setLowStockOnly((prev) => !prev)}
+              className={`neo-btn px-3.5 py-2 rounded-xl border-2 border-[#1c1b1b] dark:border-[#484554] text-xs font-bold flex items-center gap-1.5 cursor-pointer ml-auto ${
+                lowStockOnly
+                  ? 'bg-[#fe8eb7] text-[#3e0020] neo-shadow-sm'
+                  : 'bg-white dark:bg-[#25242d] text-[#9b3e64] dark:text-[#fe8eb7]'
+              }`}
+            >
+              <span className="material-symbols-outlined text-sm">warning</span>
+              <span>Stok Menipis (&lt;15)</span>
+              <span className="px-1.5 py-0.5 rounded-full bg-white/80 dark:bg-[#1b1a22] text-[#1c1b1b] dark:text-[#f5f3f7] border border-[#1c1b1b]/30 text-[10px] font-extrabold tabular-nums">
+                {analytics.lowStockProducts.length}
+              </span>
+            </button>
           </div>
 
           {filteredProducts.length === 0 ? (

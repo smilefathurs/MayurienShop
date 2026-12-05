@@ -3,13 +3,13 @@
 import React, { useState, useEffect } from 'react';
 import { useShop } from '../context/ShopContext';
 import {
-  PRODUCTS,
   PRODUCT_REVIEWS,
   formatIDR,
 } from '../data/products';
 
 export const ProductDetailPage: React.FC<{ slug?: string }> = ({ slug }) => {
   const {
+    products,
     selectedProduct: contextProduct,
     navigateTo,
     addToCart,
@@ -19,7 +19,7 @@ export const ProductDetailPage: React.FC<{ slug?: string }> = ({ slug }) => {
   } = useShop();
 
   const selectedProduct =
-    (slug ? PRODUCTS.find((p) => p.slug === slug) : undefined) || contextProduct;
+    (slug ? products.find((p) => p.slug === slug) : undefined) || contextProduct;
 
   const [activeImageIndex, setActiveImageIndex] = useState<number>(0);
   const [selectedColor, setSelectedColor] = useState<string>(
@@ -54,14 +54,14 @@ export const ProductDetailPage: React.FC<{ slug?: string }> = ({ slug }) => {
 
   // Dynamic related products based on same category or curated recommendations
   const relatedProducts = React.useMemo(() => {
-    const sameCat = PRODUCTS.filter(
+    const sameCat = products.filter(
       (p) => p.categorySlug === selectedProduct.categorySlug && p.id !== selectedProduct.id
     );
-    const otherCat = PRODUCTS.filter(
+    const otherCat = products.filter(
       (p) => p.categorySlug !== selectedProduct.categorySlug && p.id !== selectedProduct.id
     );
     return [...sameCat, ...otherCat].slice(0, 4);
-  }, [selectedProduct.id, selectedProduct.categorySlug]);
+  }, [products, selectedProduct.id, selectedProduct.categorySlug]);
 
   const handleBuyNow = () => {
     addToCart(selectedProduct, quantity, selectedColor, selectedLayout);

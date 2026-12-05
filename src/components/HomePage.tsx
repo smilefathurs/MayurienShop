@@ -4,7 +4,6 @@ import React from 'react';
 import { useShop } from '../context/ShopContext';
 import {
   CATEGORIES,
-  PRODUCTS,
   HERO_WORKSPACE_IMG,
   PROMO_GIFT_BOX_IMG,
   formatIDR,
@@ -13,6 +12,7 @@ import {
 
 export const HomePage: React.FC = () => {
   const {
+    products,
     navigateTo,
     addToCart,
     wishlist,
@@ -20,11 +20,11 @@ export const HomePage: React.FC = () => {
     setSelectedCategoryFilter,
   } = useShop();
 
-  const trendingProducts = PRODUCTS.filter((p) => p.isTrending).slice(0, 4);
-  const newArrivalProducts = PRODUCTS.filter((p) => p.isNewArrival).slice(0, 4);
+  const trendingProducts = products.filter((p) => p.isTrending).slice(0, 4);
+  const newArrivalProducts = products.filter((p) => p.isNewArrival).slice(0, 4);
   const journalKitProduct =
-    PRODUCTS.find((p) => p.slug === 'pastel-journal-kit-curated-box') ||
-    PRODUCTS[0];
+    products.find((p) => p.slug === 'pastel-journal-kit-curated-box') ||
+    products[0];
 
   const getBadgeStyle = (style?: Product['badgeStyle']) => {
     switch (style) {
@@ -305,7 +305,7 @@ export const HomePage: React.FC = () => {
             }}
             className="inline-flex items-center gap-1 text-sm font-bold text-[#674ba7] dark:text-[#d0bcff] hover:underline cursor-pointer"
           >
-            <span>Lihat Semua ({PRODUCTS.length})</span>
+            <span>Lihat Semua ({products.length})</span>
             <span className="material-symbols-outlined text-base">
               arrow_forward
             </span>

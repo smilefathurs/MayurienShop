@@ -125,6 +125,8 @@ interface ShopContextValue {
   register: (fullName: string, email: string, pass: string, phone?: string) => Promise<boolean>;
   logout: () => void;
   updateOrderStatus: (orderId: string, status: string) => Promise<boolean>;
+  products: Product[];
+  refreshProducts: () => Promise<void>;
 }
 
 const DEFAULT_CART: CartItem[] = [
@@ -364,7 +366,23 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
   const [userOrders, setUserOrders] = useState<OrderRecord[]>([]);
+  const [products, setProducts] = useState<Product[]>(PRODUCTS);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  const refreshProducts = async () => {
+    try {
+      const res = await api.products.list({ limit: 50 });
+      if (res.success && Array.isArray(res.products)) {
+        setProducts(res.products);
+      }
+    } catch {
+      // keep fallback PRODUCTS
+    }
+  };
+
+  useEffect(() => {
+    refreshProducts();
+  }, []);
 
   // Load user profile on startup if token exists
   useEffect(() => {
@@ -543,7 +561,10 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const selectedProduct =
-    PRODUCTS.find((p) => p.slug === selectedProductSlug) || PRODUCTS[0];
+    products.find((p) => p.slug === selectedProductSlug) ||
+    PRODUCTS.find((p) => p.slug === selectedProductSlug) ||
+    products[0] ||
+    PRODUCTS[0];
 
   const addToCart = (
     product: Product,
@@ -734,7 +755,8 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
           'Hore! Pesanan Berhasil Dibuat! 🎉✨',
           `Nomor Pesanan ${res.order.orderId} telah terverifikasi di server.`
         );
-        // Refresh orders & user points
+        // Refresh orders, user points, and live product stock
+        refreshProducts();
         api.auth.getMe().then((meRes) => {
           if (meRes.success) {
             if (meRes.user) setCurrentUser(meRes.user);
@@ -847,6 +869,8 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
         register,
         logout,
         updateOrderStatus,
+        products,
+        refreshProducts,
       }}
     >
       {children}

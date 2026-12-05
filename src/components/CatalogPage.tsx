@@ -2,13 +2,14 @@
 
 import React, { useState, useMemo } from 'react';
 import { useShop } from '../context/ShopContext';
-import { PRODUCTS, formatIDR, Product } from '../data/products';
+import { formatIDR, Product } from '../data/products';
 
 type SortOption = 'popular' | 'newest' | 'price-asc' | 'price-desc';
 type QuickPriceRange = 'all' | 'under-30k' | '30k-75k' | 'over-75k';
 
 export const CatalogPage: React.FC = () => {
   const {
+    products,
     navigateTo,
     addToCart,
     wishlist,
@@ -22,8 +23,8 @@ export const CatalogPage: React.FC = () => {
 
   const [sortBy, setSortBy] = useState<SortOption>('popular');
   const [priceRange, setPriceRange] = useState<QuickPriceRange>('all');
-  const [minPriceInput, setMinPriceInput] = useState<string>('10.000');
-  const [maxPriceInput, setMaxPriceInput] = useState<string>('150.000');
+  const [minPriceInput, setMinPriceInput] = useState<string>('0');
+  const [maxPriceInput, setMaxPriceInput] = useState<string>('500.000');
   const [readyStockOnly, setReadyStockOnly] = useState<boolean>(true);
   const [includePreOrder, setIncludePreOrder] = useState<boolean>(false);
   const [highRatingOnly, setHighRatingOnly] = useState<boolean>(false);
@@ -36,14 +37,14 @@ export const CatalogPage: React.FC = () => {
   };
 
   const catalogCategories = useMemo(() => [
-    { slug: 'all', label: 'Semua Kategori', count: PRODUCTS.length },
-    { slug: 'notebooks-journal', label: 'Notebook & Binder', count: PRODUCTS.filter((p) => p.categorySlug === 'notebooks-journal').length },
-    { slug: 'pens-highlighters', label: 'Pens, Pencils & Markers', count: PRODUCTS.filter((p) => p.categorySlug === 'pens-highlighters').length },
-    { slug: 'desk-decor', label: 'Desk Organizers & Cups', count: PRODUCTS.filter((p) => p.categorySlug === 'desk-decor').length },
-    { slug: 'gift-sets-pouches', label: 'Pouch & Gift Hampers', count: PRODUCTS.filter((p) => p.categorySlug === 'gift-sets-pouches').length },
-  ], []);
+    { slug: 'all', label: 'Semua Kategori', count: products.length },
+    { slug: 'notebooks-journal', label: 'Notebook & Binder', count: products.filter((p) => p.categorySlug === 'notebooks-journal').length },
+    { slug: 'pens-highlighters', label: 'Pens, Pencils & Markers', count: products.filter((p) => p.categorySlug === 'pens-highlighters').length },
+    { slug: 'desk-decor', label: 'Desk Organizers & Cups', count: products.filter((p) => p.categorySlug === 'desk-decor').length },
+    { slug: 'gift-sets-pouches', label: 'Pouch & Gift Hampers', count: products.filter((p) => p.categorySlug === 'gift-sets-pouches').length },
+  ], [products]);
 
-  // Prioritize the 8 signature catalog products shown in code__8__fb0be591.html when on page 1 default
+  // Prioritize signature catalog products while including newly created products
   const orderedCatalogBase = useMemo(() => {
     const priorityIds = [
       'prod-1',
@@ -63,10 +64,12 @@ export const CatalogPage: React.FC = () => {
       'prod-15',
       'prod-16',
     ];
-    return priorityIds
-      .map((id) => PRODUCTS.find((p) => p.id === id))
+    const prioritized = priorityIds
+      .map((id) => products.find((p) => p.id === id))
       .filter(Boolean) as Product[];
-  }, []);
+    const extra = products.filter((p) => !priorityIds.includes(p.id));
+    return [...prioritized, ...extra];
+  }, [products]);
 
   const filteredProducts = useMemo(() => {
     const minP = parsePrice(minPriceInput);
