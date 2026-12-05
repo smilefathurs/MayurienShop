@@ -446,14 +446,16 @@ export default function AdminDashboardPage() {
             </span>
             {isRefreshing ? 'Menyegarkan...' : 'Refresh Data'}
           </button>
-          <button
-            type="button"
-            onClick={() => router.push('/catalog')}
+          <a
+            href="/catalog"
+            target="_blank"
+            rel="noopener noreferrer"
             className="neo-btn px-4 py-2.5 rounded-xl bg-[#ffe081] text-[#231b00] border-2 border-[#1c1b1b] neo-shadow-sm text-xs font-bold flex items-center gap-1.5 cursor-pointer"
           >
             <span className="material-symbols-outlined text-base">storefront</span>
             Lihat Toko
-          </button>
+            <span className="material-symbols-outlined text-sm">open_in_new</span>
+          </a>
         </div>
       </div>
 
