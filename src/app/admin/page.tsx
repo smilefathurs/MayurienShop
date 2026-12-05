@@ -575,7 +575,7 @@ export default function AdminDashboardPage() {
               className={`neo-btn shrink-0 px-4 py-2.5 rounded-2xl border-2 border-[#1c1b1b] dark:border-[#484554] font-headline font-bold text-xs sm:text-sm flex items-center gap-2 cursor-pointer transition-colors ${
                 active
                   ? 'bg-[#674ba7] dark:bg-[#d0bcff] text-white dark:text-[#22055d] neo-shadow-sm'
-                  : 'bg-white dark:bg-[#25242d] text-[#1c1b1b] dark:text-[#f5f3f7] hover:bg-[#f6f3f2]'
+                  : 'bg-white dark:bg-[#25242d] text-[#1c1b1b] dark:text-[#f5f3f7] hover:bg-[#f6f3f2] dark:hover:bg-[#32303d]'
               }`}
             >
               <span className="material-symbols-outlined text-lg">{item.icon}</span>
