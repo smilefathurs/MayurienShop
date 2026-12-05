@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useShop } from '@/context/ShopContext';
 import { CATEGORIES, CategoryInfo, formatIDR, Product } from '@/data/products';
+import { compressImageFile, formatFileSize } from '@/lib/imageCompression';
 import { api } from '@/services/api';
 
 interface AdminProductFormProps {
@@ -20,6 +21,9 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitActionRef = useRef<'back' | 'stay'>('back');
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [isCompressingImages, setIsCompressingImages] = useState(false);
+  const [compressionSummary, setCompressionSummary] = useState<string | null>(null);
 
   const [categoriesList, setCategoriesList] = useState<CategoryInfo[]>(CATEGORIES);
   const [isCatModalOpen, setIsCatModalOpen] = useState(false);
@@ -139,6 +143,68 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
       }
     } finally {
       setIsCreatingCat(false);
+    }
+  };
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []).filter((f) =>
+      f.type.startsWith('image/')
+    );
+    if (files.length === 0) return;
+
+    setIsCompressingImages(true);
+    setCompressionSummary(null);
+
+    try {
+      const results = await Promise.all(
+        files.map((file) =>
+          compressImageFile(file, { maxDimension: 1200, quality: 0.8 })
+        )
+      );
+
+      const newDataUrls = results.map((r) => r.dataUrl);
+      const totalOriginal = results.reduce((acc, r) => acc + r.originalBytes, 0);
+      const totalCompressed = results.reduce((acc, r) => acc + r.compressedBytes, 0);
+
+      const isDefaultPlaceholderOnly =
+        mode === 'create' &&
+        galleryImages.length === 1 &&
+        galleryImages[0] === CATEGORIES[0].imageUrl;
+
+      let nextGallery: string[];
+      let nextActiveIdx: number;
+
+      if (isDefaultPlaceholderOnly || !imageUrl.trim()) {
+        nextGallery = newDataUrls;
+        setImageUrl(newDataUrls[0]);
+        nextActiveIdx = 0;
+      } else {
+        const merged = [...galleryImages];
+        const firstAddedIdx = merged.length;
+        for (const url of newDataUrls) {
+          if (!merged.includes(url)) merged.push(url);
+        }
+        nextGallery = merged;
+        nextActiveIdx = Math.min(firstAddedIdx, merged.length - 1);
+      }
+
+      setGalleryImages(nextGallery);
+      setActiveImageIdx(nextActiveIdx);
+
+      const summary = `${results.length} gambar dikompres: ${formatFileSize(
+        totalOriginal
+      )} → ${formatFileSize(totalCompressed)}`;
+      setCompressionSummary(summary);
+      showToast('Gambar Siap & Terkompres ✅', summary);
+    } catch (err: any) {
+      showToast(
+        'Gagal Upload Gambar',
+        err?.message || 'Pastikan file gambar valid.',
+        'warning'
+      );
+    } finally {
+      setIsCompressingImages(false);
+      if (e.target) e.target.value = '';
     }
   };
 
@@ -745,12 +811,64 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
               </div>
             )}
 
-            <div>
-              <label className="block text-xs font-bold mb-1.5">
-                URL Gambar Utama *
-              </label>
+            {/* Upload Gambar dari Perangkat (Auto Kompres) */}
+            <div className="space-y-2">
               <input
-                type="url"
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={handleImageUpload}
+                className="hidden"
+              />
+              <button
+                type="button"
+                disabled={isCompressingImages}
+                onClick={() => fileInputRef.current?.click()}
+                className="neo-btn w-full py-2.5 px-3 rounded-xl bg-[#eaddff] text-[#22055d] border-2 border-dashed border-[#674ba7] text-xs font-bold flex items-center justify-center gap-2 cursor-pointer hover:bg-[#d0bcff] disabled:opacity-50 transition-colors"
+              >
+                <span className="material-symbols-outlined text-base">
+                  {isCompressingImages ? 'hourglass_top' : 'cloud_upload'}
+                </span>
+                {isCompressingImages
+                  ? 'Mengompres gambar...'
+                  : 'Upload Gambar dari Perangkat (Auto Kompres)'}
+              </button>
+              {compressionSummary && (
+                <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
+                  <span className="material-symbols-outlined text-sm">compress</span>
+                  {compressionSummary}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <label className="block text-xs font-bold">
+                  URL Gambar Utama *
+                </label>
+                {activeImageIdx > 0 && galleryImages[activeImageIdx] && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const chosen = galleryImages[activeImageIdx];
+                      const reordered = [
+                        chosen,
+                        ...galleryImages.filter((_, i) => i !== activeImageIdx),
+                      ];
+                      setImageUrl(chosen);
+                      setGalleryImages(reordered);
+                      setActiveImageIdx(0);
+                      showToast('Gambar Utama Diubah', 'Foto terpilih dijadikan gambar utama.');
+                    }}
+                    className="text-[10px] font-bold text-[#674ba7] dark:text-[#d0bcff] hover:underline cursor-pointer"
+                  >
+                    Jadikan Preview Ini Utama
+                  </button>
+                )}
+              </div>
+              <input
+                type="text"
                 required
                 value={imageUrl}
                 onChange={(e) => {
@@ -761,7 +879,7 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
                     return val ? [val, ...rest.filter((u) => u !== val)] : rest;
                   });
                 }}
-                placeholder="https://..."
+                placeholder="https://... atau upload gambar di atas"
                 className="w-full px-3 py-2 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] dark:border-[#484554] text-xs font-semibold"
               />
             </div>
