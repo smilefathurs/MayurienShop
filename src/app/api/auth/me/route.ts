@@ -59,7 +59,11 @@ export async function GET(req: NextRequest) {
       user: {
         id: user.id,
         email: profile?.email || user.email || '',
-        fullName: profile?.full_name || user.user_metadata?.full_name || 'Member Mayurien',
+        fullName:
+          profile?.full_name ||
+          user.user_metadata?.full_name ||
+          user.user_metadata?.name ||
+          'Member Mayurien',
         phone: profile?.phone || '',
         role: profile?.role || 'customer',
         points: profile?.points ?? 100,

@@ -10,6 +10,7 @@ import {
   formatIDR,
 } from '../data/products';
 import { api, UserProfile } from '../services/api';
+import { createClient } from '@/lib/supabase/client';
 
 export type ScreenName =
   | 'home'
@@ -122,6 +123,7 @@ interface ShopContextValue {
   setIsAuthModalOpen: (open: boolean) => void;
   userOrders: OrderRecord[];
   login: (email: string, pass: string) => Promise<boolean>;
+  loginWithGoogle: () => Promise<boolean>;
   register: (fullName: string, email: string, pass: string, phone?: string) => Promise<boolean>;
   logout: () => void;
   updateOrderStatus: (orderId: string, status: string) => Promise<boolean>;
@@ -384,11 +386,13 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     refreshProducts();
   }, []);
 
-  // Load user profile on startup if token exists
+  // Load user profile on startup from Supabase session or token, and sync auth state
   useEffect(() => {
-    const token = localStorage.getItem('mayurien_token');
-    if (token) {
-      api.auth.getMe().then((res) => {
+    const supabase = createClient();
+
+    const syncUserFromMe = async () => {
+      try {
+        const res = await api.auth.getMe();
         if (res.success && res.user) {
           setCurrentUser(res.user);
           if (res.orders) setUserOrders(res.orders);
@@ -400,14 +404,90 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
           }));
         } else {
           localStorage.removeItem('mayurien_token');
-          localStorage.removeItem('mayurien_cart_v1');
-          setCart([]);
+          setCurrentUser(null);
         }
-      }).catch(() => {
+      } catch {
         // offline fallback
-      });
-    }
+      }
+    };
+
+    const initAuth = async () => {
+      const params = new URLSearchParams(window.location.search);
+      const authError = params.get('auth_error');
+      if (authError) {
+        showToast(
+          'Login Google Gagal',
+          'Pastikan provider Google aktif di Supabase & Google Cloud Console.',
+          'warning'
+        );
+        params.delete('auth_error');
+        const nextQuery = params.toString();
+        const cleanUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}`;
+        window.history.replaceState({}, '', cleanUrl);
+      }
+
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (session?.access_token) {
+        localStorage.setItem('mayurien_token', session.access_token);
+        await syncUserFromMe();
+        return;
+      }
+
+      const token = localStorage.getItem('mayurien_token');
+      if (token) {
+        await syncUserFromMe();
+      }
+    };
+
+    initAuth();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (session?.access_token) {
+        localStorage.setItem('mayurien_token', session.access_token);
+        if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+          syncUserFromMe();
+        }
+      } else if (event === 'SIGNED_OUT') {
+        localStorage.removeItem('mayurien_token');
+        setCurrentUser(null);
+        setUserOrders([]);
+      }
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
   }, []);
+
+  const loginWithGoogle = async (): Promise<boolean> => {
+    try {
+      const supabase = createClient();
+      const redirectTo = `${window.location.origin}/auth/callback`;
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo,
+          queryParams: {
+            access_type: 'offline',
+            prompt: 'select_account',
+          },
+        },
+      });
+      if (error) {
+        showToast('Gagal Masuk dengan Google', error.message, 'warning');
+        return false;
+      }
+      return true;
+    } catch {
+      showToast('Koneksi Gagal', 'Tidak dapat memulai login Google.', 'warning');
+      return false;
+    }
+  };
 
   const login = async (emailInput: string, passwordInput: string): Promise<boolean> => {
     try {
@@ -493,6 +573,8 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = () => {
+    const supabase = createClient();
+    supabase.auth.signOut().catch(() => {});
     api.auth.logout().catch(() => {});
     localStorage.removeItem('mayurien_token');
     localStorage.removeItem('mayurien_cart_v1');
@@ -866,6 +948,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setIsAuthModalOpen,
         userOrders,
         login,
+        loginWithGoogle,
         register,
         logout,
         updateOrderStatus,

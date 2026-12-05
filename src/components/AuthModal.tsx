@@ -11,39 +11,19 @@ export const AuthModal: React.FC = () => {
     isAuthModalOpen,
     setIsAuthModalOpen,
     currentUser,
-    login,
-    register,
+    loginWithGoogle,
     logout,
     userOrders,
-    showToast,
   } = useShop();
 
-  const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [fullName, setFullName] = useState('');
-  const [phone, setPhone] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
   if (!isAuthModalOpen) return null;
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleGoogleLogin = async () => {
     setIsLoading(true);
-
     try {
-      if (mode === 'login') {
-        const ok = await login(email, password);
-        if (ok) {
-          setIsAuthModalOpen(false);
-        }
-      } else {
-        const ok = await register(fullName, email, password, phone);
-        if (ok) {
-          setIsAuthModalOpen(false);
-        }
-      }
+      await loginWithGoogle();
     } finally {
       setIsLoading(false);
     }
@@ -172,132 +152,49 @@ export const AuthModal: React.FC = () => {
             </button>
           </div>
         ) : (
-          /* Login / Register Form */
-          <div className="space-y-4">
-            <div className="text-center space-y-1">
+          /* Single Google Sign-In / Sign-Up Flow */
+          <div className="space-y-5 py-2">
+            <div className="text-center space-y-2">
               <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#eaddff] text-[#22055d] text-xs font-bold border border-[#1c1b1b]">
                 Mayurien ID 💜
               </span>
               <h2 className="font-headline text-2xl font-bold text-[#1c1b1b] dark:text-[#f5f3f7] pt-1">
-                {mode === 'login' ? 'Masuk ke Akunmu' : 'Daftar Akun Baru'}
+                Masuk atau Daftar
               </h2>
-              <p className="text-xs text-[#494551] dark:text-[#cbc4d1]">
-                {mode === 'login'
-                  ? 'Kumpulkan poin cashback & tracking pesananmu'
-                  : 'Dapatkan 100 poin selamat datang gratis!'}
+              <p className="text-xs text-[#494551] dark:text-[#cbc4d1] leading-relaxed">
+                Cukup satu klik dengan akun Google untuk masuk, mendaftar otomatis (bonus 100 poin), dan melacak pesananmu.
               </p>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-3 pt-1">
-              {mode === 'register' && (
-                <div>
-                  <label className="block text-xs font-bold text-[#1c1b1b] dark:text-[#f5f3f7] mb-1">
-                    Nama Lengkap
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Contoh: Nadia Putri"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] dark:border-[#484554] text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#674ba7]"
-                  />
-                </div>
-              )}
-
-              <div>
-                <label className="block text-xs font-bold text-[#1c1b1b] dark:text-[#f5f3f7] mb-1">
-                  Alamat Email
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="nama@email.com"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] dark:border-[#484554] text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#674ba7]"
+            <button
+              type="button"
+              disabled={isLoading}
+              onClick={handleGoogleLogin}
+              className="neo-btn w-full py-3.5 px-4 rounded-2xl bg-white dark:bg-[#1b1a22] hover:bg-[#f6f3f2] dark:hover:bg-[#32303d] text-[#1c1b1b] dark:text-[#f5f3f7] font-headline font-bold text-sm border-2 border-[#1c1b1b] dark:border-[#484554] neo-shadow flex items-center justify-center gap-3 cursor-pointer disabled:opacity-50 transition-colors"
+            >
+              <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="#4285F4"
+                  d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
                 />
-              </div>
+                <path
+                  fill="#34A853"
+                  d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+                />
+                <path
+                  fill="#EA4335"
+                  d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+                />
+              </svg>
+              <span>{isLoading ? 'Menghubungkan ke Google...' : 'Lanjutkan dengan Google'}</span>
+            </button>
 
-              <div>
-                <label className="block text-xs font-bold text-[#1c1b1b] dark:text-[#f5f3f7] mb-1">
-                  Password
-                </label>
-                <div className="relative">
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Minimal 6 karakter"
-                    className="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] dark:border-[#484554] text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#674ba7]"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    aria-label={showPassword ? 'Sembunyikan password' : 'Lihat password'}
-                    title={showPassword ? 'Sembunyikan password' : 'Lihat password'}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#494551] dark:text-[#cbc4d1] hover:text-[#674ba7] dark:hover:text-[#d0bcff] flex items-center justify-center p-1 cursor-pointer"
-                  >
-                    <span className="material-symbols-outlined text-lg leading-none">
-                      {showPassword ? 'visibility_off' : 'visibility'}
-                    </span>
-                  </button>
-                </div>
-              </div>
-
-              {mode === 'register' && (
-                <div>
-                  <label className="block text-xs font-bold text-[#1c1b1b] dark:text-[#f5f3f7] mb-1">
-                    Nomor WhatsApp / HP (Opsional)
-                  </label>
-                  <input
-                    type="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="08xx-xxxx-xxxx"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] dark:border-[#484554] text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#674ba7]"
-                  />
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={isLoading}
-                className="neo-btn w-full py-3 rounded-xl bg-[#674ba7] dark:bg-[#d0bcff] text-white dark:text-[#22055d] font-headline font-bold text-sm border-2 border-[#1c1b1b] neo-shadow flex items-center justify-center gap-2 mt-4 cursor-pointer disabled:opacity-50"
-              >
-                {isLoading ? (
-                  <span>Memproses...</span>
-                ) : (
-                  <span>{mode === 'login' ? 'Masuk Sekarang' : 'Daftar Akun Baru'}</span>
-                )}
-              </button>
-            </form>
-
-            <div className="pt-2 text-center text-xs font-semibold text-[#494551] dark:text-[#cbc4d1]">
-              {mode === 'login' ? (
-                <p>
-                  Belum punya akun?{' '}
-                  <button
-                    type="button"
-                    onClick={() => setMode('register')}
-                    className="text-[#674ba7] dark:text-[#d0bcff] font-bold underline cursor-pointer"
-                  >
-                    Daftar di sini
-                  </button>
-                </p>
-              ) : (
-                <p>
-                  Sudah punya akun?{' '}
-                  <button
-                    type="button"
-                    onClick={() => setMode('login')}
-                    className="text-[#674ba7] dark:text-[#d0bcff] font-bold underline cursor-pointer"
-                  >
-                    Masuk di sini
-                  </button>
-                </p>
-              )}
+            <div className="p-3 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border border-[#1c1b1b]/15 dark:border-[#484554] text-[11px] text-[#494551] dark:text-[#cbc4d1] text-center">
+              Akun baru otomatis terdaftar sebagai <strong>Customer</strong>. Akun <strong>Admin</strong> tetap mendapatkan akses dashboard admin sesuai role di database.
             </div>
           </div>
         )}
