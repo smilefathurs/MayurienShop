@@ -224,6 +224,26 @@ export const api = {
       return res.json();
     },
 
+    async createUser(data: {
+      fullName: string;
+      email: string;
+      password: string;
+      phone?: string;
+      role: 'customer' | 'admin';
+      tier?: string;
+      points?: number;
+    }) {
+      const res = await fetch(`${API_BASE}/admin/users`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeader(),
+        },
+        body: JSON.stringify(data),
+      });
+      return res.json();
+    },
+
     async updateUser(data: { id: string; tier?: string; points?: number; role?: string }) {
       const res = await fetch(`${API_BASE}/admin/users`, {
         method: 'PATCH',

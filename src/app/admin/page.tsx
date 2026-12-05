@@ -79,6 +79,17 @@ export default function AdminDashboardPage() {
   const [customers, setCustomers] = useState<CustomerRow[]>([]);
   const [customerSearch, setCustomerSearch] = useState('');
   const [adminSearch, setAdminSearch] = useState('');
+  const [accountModalRole, setAccountModalRole] = useState<'customer' | 'admin' | null>(null);
+  const [isCreatingAccount, setIsCreatingAccount] = useState(false);
+  const [showAccountPassword, setShowAccountPassword] = useState(false);
+  const [accountForm, setAccountForm] = useState({
+    fullName: '',
+    email: '',
+    password: '',
+    phone: '',
+    tier: 'Member Reguler',
+    points: '0',
+  });
 
   const isAdminUser =
     currentUser &&
@@ -393,6 +404,50 @@ export default function AdminDashboardPage() {
       showToast('Pelanggan Diperbarui ✅', cust.full_name);
     } else {
       showToast('Gagal Update', res.message || 'Coba lagi.', 'warning');
+    }
+  };
+
+  const openCreateAccountModal = (role: 'customer' | 'admin') => {
+    setAccountForm({
+      fullName: '',
+      email: '',
+      password: '',
+      phone: '',
+      tier: role === 'admin' ? 'Super Admin' : 'Member Reguler',
+      points: '0',
+    });
+    setShowAccountPassword(false);
+    setAccountModalRole(role);
+  };
+
+  const handleCreateAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!accountModalRole) return;
+    setIsCreatingAccount(true);
+    try {
+      const res = await api.admin.createUser({
+        fullName: accountForm.fullName.trim(),
+        email: accountForm.email.trim(),
+        password: accountForm.password,
+        phone: accountForm.phone.trim() || undefined,
+        role: accountModalRole,
+        tier: accountForm.tier,
+        points: Math.max(0, Number(accountForm.points) || 0),
+      });
+      if (res.success && res.user) {
+        setCustomers((prev) => [res.user!, ...prev]);
+        showToast(
+          accountModalRole === 'admin' ? 'Admin Ditambahkan ✅' : 'Pelanggan Ditambahkan ✅',
+          res.needsEmailConfirmation
+            ? `${res.user.full_name} dibuat (menunggu verifikasi email).`
+            : `${res.user.full_name} berhasil dibuat dan aktif.`
+        );
+        setAccountModalRole(null);
+      } else {
+        showToast('Gagal Membuat Akun', res.message || 'Periksa kembali data yang dimasukkan.', 'warning');
+      }
+    } finally {
+      setIsCreatingAccount(false);
     }
   };
 
@@ -1184,9 +1239,19 @@ export default function AdminDashboardPage() {
                 className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] text-xs font-semibold"
               />
             </div>
-            <span className="text-xs font-bold text-[#494551] dark:text-[#cbc4d1]">
-              Total: {filteredCustomers.length} Pelanggan
-            </span>
+            <div className="flex items-center gap-3 flex-wrap">
+              <span className="text-xs font-bold text-[#494551] dark:text-[#cbc4d1]">
+                Total: {filteredCustomers.length} Pelanggan
+              </span>
+              <button
+                type="button"
+                onClick={() => openCreateAccountModal('customer')}
+                className="px-4 py-2 rounded-xl bg-primary text-[#1c1b1b] border-2 border-[#1c1b1b] font-bold text-xs flex items-center gap-1.5 neo-shadow-sm cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-base">person_add</span>
+                Tambah Pelanggan
+              </button>
+            </div>
           </div>
 
           {filteredCustomers.length === 0 ? (
@@ -1217,9 +1282,19 @@ export default function AdminDashboardPage() {
                 className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] text-xs font-semibold"
               />
             </div>
-            <span className="text-xs font-bold text-[#494551] dark:text-[#cbc4d1]">
-              Total: {filteredAdmins.length} Pengelola
-            </span>
+            <div className="flex items-center gap-3 flex-wrap">
+              <span className="text-xs font-bold text-[#494551] dark:text-[#cbc4d1]">
+                Total: {filteredAdmins.length} Pengelola
+              </span>
+              <button
+                type="button"
+                onClick={() => openCreateAccountModal('admin')}
+                className="px-4 py-2 rounded-xl bg-[#a584ff] text-[#1c1b1b] border-2 border-[#1c1b1b] font-bold text-xs flex items-center gap-1.5 neo-shadow-sm cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-base">add_moderator</span>
+                Tambah Admin
+              </button>
+            </div>
           </div>
 
           {filteredAdmins.length === 0 ? (
@@ -1317,6 +1392,158 @@ export default function AdminDashboardPage() {
                 </span>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL TAMBAH PELANGGAN / ADMIN MANUAL */}
+      {accountModalRole && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => !isCreatingAccount && setAccountModalRole(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-3xl bg-white dark:bg-[#25242d] border-2 border-[#1c1b1b] dark:border-[#484554] neo-shadow p-6 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-primary">
+                  {accountModalRole === 'admin' ? 'add_moderator' : 'person_add'}
+                </span>
+                <h2 className="font-headline font-extrabold text-lg">
+                  {accountModalRole === 'admin' ? 'Tambah Admin Manual' : 'Tambah Pelanggan Manual'}
+                </h2>
+              </div>
+              <button
+                type="button"
+                disabled={isCreatingAccount}
+                onClick={() => setAccountModalRole(null)}
+                className="p-1.5 rounded-lg border border-[#1c1b1b]/20 text-[#494551] dark:text-[#cbc4d1] hover:bg-[#f6f3f2] dark:hover:bg-[#1b1a22] cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-base">close</span>
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateAccount} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-bold mb-1">Nama Lengkap *</label>
+                <input
+                  type="text"
+                  required
+                  minLength={2}
+                  value={accountForm.fullName}
+                  onChange={(e) => setAccountForm({ ...accountForm, fullName: e.target.value })}
+                  placeholder={accountModalRole === 'admin' ? 'Contoh: Staff Gudang 1' : 'Contoh: Budi Santoso'}
+                  className="w-full px-3 py-2 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] font-semibold"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold mb-1">Email *</label>
+                <input
+                  type="email"
+                  required
+                  value={accountForm.email}
+                  onChange={(e) => setAccountForm({ ...accountForm, email: e.target.value })}
+                  placeholder="nama@email.com"
+                  className="w-full px-3 py-2 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] font-semibold"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold mb-1">Password *</label>
+                <div className="relative">
+                  <input
+                    type={showAccountPassword ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    value={accountForm.password}
+                    onChange={(e) => setAccountForm({ ...accountForm, password: e.target.value })}
+                    placeholder="Minimal 6 karakter"
+                    className="w-full pl-3 pr-9 py-2 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] font-semibold"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowAccountPassword((prev) => !prev)}
+                    className="absolute right-2.5 top-2 text-[#494551] dark:text-[#cbc4d1] cursor-pointer"
+                    title={showAccountPassword ? 'Sembunyikan password' : 'Lihat password'}
+                  >
+                    <span className="material-symbols-outlined text-base">
+                      {showAccountPassword ? 'visibility_off' : 'visibility'}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold mb-1">No. HP / WhatsApp</label>
+                  <input
+                    type="tel"
+                    value={accountForm.phone}
+                    onChange={(e) => setAccountForm({ ...accountForm, phone: e.target.value })}
+                    placeholder="0812..."
+                    className="w-full px-3 py-2 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Tier</label>
+                  <select
+                    value={accountForm.tier}
+                    onChange={(e) => setAccountForm({ ...accountForm, tier: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] font-bold"
+                  >
+                    {accountModalRole === 'admin' ? (
+                      <>
+                        <option value="Super Admin">Super Admin</option>
+                        <option value="Admin Toko">Admin Toko</option>
+                      </>
+                    ) : (
+                      <>
+                        <option value="Member Reguler">Member Reguler</option>
+                        <option value="VIP Member">VIP Member</option>
+                      </>
+                    )}
+                  </select>
+                </div>
+              </div>
+
+              {accountModalRole === 'customer' && (
+                <div>
+                  <label className="block font-bold mb-1">Poin Awal</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={accountForm.points}
+                    onChange={(e) => setAccountForm({ ...accountForm, points: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] font-semibold"
+                  />
+                </div>
+              )}
+
+              <div className="pt-2 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={isCreatingAccount}
+                  onClick={() => setAccountModalRole(null)}
+                  className="px-4 py-2 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] font-bold cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={isCreatingAccount}
+                  className="px-4 py-2 rounded-xl bg-primary text-[#1c1b1b] border-2 border-[#1c1b1b] font-bold neo-shadow-sm disabled:opacity-50 cursor-pointer"
+                >
+                  {isCreatingAccount
+                    ? 'Menyimpan...'
+                    : accountModalRole === 'admin'
+                    ? 'Buat Akun Admin'
+                    : 'Buat Akun Pelanggan'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
