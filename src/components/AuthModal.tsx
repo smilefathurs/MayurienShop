@@ -21,6 +21,7 @@ export const AuthModal: React.FC = () => {
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -45,16 +46,6 @@ export const AuthModal: React.FC = () => {
       }
     } finally {
       setIsLoading(false);
-    }
-  };
-
-  const handleFillDemo = (type: 'customer' | 'admin') => {
-    if (type === 'customer') {
-      setEmail('nadia@mayurien.id');
-      setPassword('mayurien123');
-    } else {
-      setEmail('admin@mayurien.id');
-      setPassword('admin123');
     }
   };
 
@@ -195,31 +186,6 @@ export const AuthModal: React.FC = () => {
               </p>
             </div>
 
-            {/* Quick Demo Fill Pill Buttons */}
-            {mode === 'login' && (
-              <div className="p-2.5 rounded-xl bg-[#ffe081]/30 dark:bg-[#564500]/30 border border-[#1c1b1b]/20 text-xs space-y-1.5">
-                <span className="font-bold text-[11px] text-[#231b00] dark:text-[#ffe081] block">
-                  ⚡ Isi Cepat Demo Login:
-                </span>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleFillDemo('customer')}
-                    className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#25242d] border border-[#1c1b1b] text-[11px] font-bold hover:bg-[#eaddff] cursor-pointer"
-                  >
-                    User (Nadia)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleFillDemo('admin')}
-                    className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#25242d] border border-[#1c1b1b] text-[11px] font-bold hover:bg-[#ffd9e3] cursor-pointer"
-                  >
-                    Admin (Min-Mayu)
-                  </button>
-                </div>
-              </div>
-            )}
-
             <form onSubmit={handleSubmit} className="space-y-3 pt-1">
               {mode === 'register' && (
                 <div>
@@ -255,14 +221,27 @@ export const AuthModal: React.FC = () => {
                 <label className="block text-xs font-bold text-[#1c1b1b] dark:text-[#f5f3f7] mb-1">
                   Password
                 </label>
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Minimal 6 karakter"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] dark:border-[#484554] text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#674ba7]"
-                />
+                <div className="relative">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Minimal 6 karakter"
+                    className="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] dark:border-[#484554] text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#674ba7]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Sembunyikan password' : 'Lihat password'}
+                    title={showPassword ? 'Sembunyikan password' : 'Lihat password'}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#494551] dark:text-[#cbc4d1] hover:text-[#674ba7] dark:hover:text-[#d0bcff] flex items-center justify-center p-1 cursor-pointer"
+                  >
+                    <span className="material-symbols-outlined text-lg leading-none">
+                      {showPassword ? 'visibility_off' : 'visibility'}
+                    </span>
+                  </button>
+                </div>
               </div>
 
               {mode === 'register' && (
