@@ -271,6 +271,18 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
         </div>
 
         <div className="flex items-center gap-2.5">
+          {mode === 'edit' && initialProduct?.slug && (
+            <a
+              href={`/product/${initialProduct.slug}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="neo-btn px-4 py-2.5 rounded-xl bg-[#ffe081] text-[#231b00] border-2 border-[#1c1b1b] neo-shadow-sm text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-base">storefront</span>
+              Lihat Halaman Produk
+              <span className="material-symbols-outlined text-sm">open_in_new</span>
+            </a>
+          )}
           <button
             type="button"
             onClick={() => router.push('/admin')}
