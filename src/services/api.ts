@@ -68,6 +68,8 @@ export const api = {
       readyStockOnly?: boolean;
       highRating?: boolean;
       sort?: string;
+      status?: string;
+      includeAll?: boolean;
       page?: number;
       limit?: number;
     }): Promise<{ success: boolean; products: Product[]; pagination: { total: number; page: number; limit: number; totalPages: number } }> {
@@ -80,11 +82,15 @@ export const api = {
         if (params.readyStockOnly) query.set('readyStockOnly', 'true');
         if (params.highRating) query.set('highRating', 'true');
         if (params.sort) query.set('sort', params.sort);
+        if (params.status) query.set('status', params.status);
+        if (params.includeAll) query.set('includeAll', 'true');
         if (params.page) query.set('page', String(params.page));
         if (params.limit) query.set('limit', String(params.limit));
       }
 
-      const res = await fetch(`${API_BASE}/products?${query.toString()}`);
+      const res = await fetch(`${API_BASE}/products?${query.toString()}`, {
+        headers: { ...getAuthHeader() },
+      });
       return res.json();
     },
 
@@ -129,10 +135,25 @@ export const api = {
       return res.json();
     },
 
-    async remove(id: string) {
+    async remove(id: string, permanent = false) {
+      const res = await fetch(
+        `${API_BASE}/products/${id}${permanent ? '?permanent=true' : ''}`,
+        {
+          method: 'DELETE',
+          headers: { ...getAuthHeader() },
+        }
+      );
+      return res.json();
+    },
+
+    async updateStatus(id: string, status: 'published' | 'draft' | 'trash') {
       const res = await fetch(`${API_BASE}/products/${id}`, {
-        method: 'DELETE',
-        headers: { ...getAuthHeader() },
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeader(),
+        },
+        body: JSON.stringify({ status }),
       });
       return res.json();
     },

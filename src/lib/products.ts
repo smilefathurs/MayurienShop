@@ -40,6 +40,7 @@ export function formatProductRow(row: any) {
     isTrending: Boolean(row.is_trending),
     isNewArrival: Boolean(row.is_new_arrival),
     isPreOrder: Boolean(row.is_pre_order),
+    status: (row.status as 'published' | 'draft' | 'trash') || 'published',
     createdAt: row.created_at,
   };
 }

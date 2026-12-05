@@ -49,6 +49,7 @@ export interface Product {
   isTrending?: boolean;
   isNewArrival?: boolean;
   isPreOrder?: boolean;
+  status?: 'published' | 'draft' | 'trash';
 }
 
 export interface CategoryInfo {

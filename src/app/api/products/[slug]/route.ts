@@ -69,6 +69,9 @@ export async function PUT(
     if (p.isTrending !== undefined) updates.is_trending = Boolean(p.isTrending);
     if (p.isNewArrival !== undefined) updates.is_new_arrival = Boolean(p.isNewArrival);
     if (p.isPreOrder !== undefined) updates.is_pre_order = Boolean(p.isPreOrder);
+    if (p.status === 'published' || p.status === 'draft' || p.status === 'trash') {
+      updates.status = p.status;
+    }
 
     const { error } = await supabase
       .from('products')
@@ -100,16 +103,30 @@ export async function DELETE(
     }
 
     const { slug: id } = await context.params;
+    const isPermanent = req.nextUrl.searchParams.get('permanent') === 'true';
+
+    if (isPermanent) {
+      const { error } = await supabase
+        .from('products')
+        .delete()
+        .or(`id.eq.${id},slug.eq.${id}`);
+
+      if (error) {
+        return NextResponse.json({ success: false, message: error.message }, { status: 400 });
+      }
+      return NextResponse.json({ success: true, message: 'Produk dihapus permanen.' });
+    }
+
     const { error } = await supabase
       .from('products')
-      .delete()
+      .update({ status: 'trash' })
       .or(`id.eq.${id},slug.eq.${id}`);
 
     if (error) {
       return NextResponse.json({ success: false, message: error.message }, { status: 400 });
     }
 
-    return NextResponse.json({ success: true, message: 'Produk berhasil dihapus.' });
+    return NextResponse.json({ success: true, message: 'Produk dipindahkan ke Trash.' });
   } catch (error) {
     console.error('Delete product error:', error);
     return NextResponse.json({ success: false, message: 'Gagal menghapus produk.' }, { status: 500 });

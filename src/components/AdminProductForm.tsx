@@ -85,6 +85,9 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
   const [isPreOrder, setIsPreOrder] = useState(
     Boolean(initialProduct?.isPreOrder)
   );
+  const [status, setStatus] = useState<'published' | 'draft' | 'trash'>(
+    initialProduct?.status || 'published'
+  );
 
   useEffect(() => {
     if (!initialProduct) return;
@@ -112,6 +115,7 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
     setIsTrending(Boolean(initialProduct.isTrending));
     setIsNewArrival(Boolean(initialProduct.isNewArrival));
     setIsPreOrder(Boolean(initialProduct.isPreOrder));
+    setStatus(initialProduct.status || 'published');
   }, [initialProduct]);
 
   const isAdminUser =
@@ -229,6 +233,7 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
         isTrending,
         isNewArrival,
         isPreOrder,
+        status,
       };
 
       if (mode === 'edit' && initialProduct) {
@@ -736,6 +741,23 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
 
           <section className="p-5 rounded-3xl bg-white dark:bg-[#25242d] border-2 border-[#1c1b1b] dark:border-[#484554] neo-shadow space-y-3">
             <h2 className="font-headline font-bold text-base">Pengaturan Etalase</h2>
+
+            <div>
+              <label className="block text-xs font-bold mb-1.5">
+                Status Publikasi
+              </label>
+              <select
+                value={status}
+                onChange={(e) =>
+                  setStatus(e.target.value as 'published' | 'draft' | 'trash')
+                }
+                className="w-full px-3 py-2 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] dark:border-[#484554] text-xs font-bold cursor-pointer"
+              >
+                <option value="published">Published (Tampil di Toko)</option>
+                <option value="draft">Draft (Disembunyikan)</option>
+                <option value="trash">Trash (Tempat Sampah)</option>
+              </select>
+            </div>
 
             <label className="flex items-center gap-2.5 text-xs font-bold cursor-pointer">
               <input

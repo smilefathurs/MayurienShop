@@ -64,6 +64,7 @@ export default function AdminDashboardPage() {
   const [products, setProducts] = useState<Product[]>(PRODUCTS);
   const [productSearch, setProductSearch] = useState('');
   const [productCatFilter, setProductCatFilter] = useState('all');
+  const [productStatusFilter, setProductStatusFilter] = useState<'published' | 'draft' | 'trash' | 'all'>('published');
 
   // Vouchers state
   const [vouchers, setVouchers] = useState<VoucherRow[]>([]);
@@ -89,7 +90,7 @@ export default function AdminDashboardPage() {
     try {
       const [ordRes, prodRes, vouchRes, usrRes] = await Promise.all([
         api.orders.list().catch(() => ({ success: false, orders: [] })),
-        api.products.list({ limit: 50 }).catch(() => ({ success: false, products: [] })),
+        api.products.list({ limit: 50, includeAll: true }).catch(() => ({ success: false, products: [] })),
         api.vouchers.listAll().catch(() => ({ success: false, vouchers: [] })),
         api.admin.listUsers().catch(() => ({ success: false, users: [] })),
       ]);
@@ -118,7 +119,9 @@ export default function AdminDashboardPage() {
     const pendingActionCount = orders.filter(
       (o) => o.status === 'paid' || o.status === 'pending_payment' || o.status === 'processing'
     ).length;
-    const lowStockProducts = products.filter((p) => p.stock < 15);
+    const lowStockProducts = products.filter(
+      (p) => (p.status || 'published') === 'published' && p.stock < 15
+    );
 
     const statusCounts: Record<string, number> = {};
     for (const s of ORDER_STATUSES) statusCounts[s.value] = 0;
@@ -154,8 +157,21 @@ export default function AdminDashboardPage() {
     });
   }, [orders, orderSearch, orderStatusFilter]);
 
+  const productStatusCounts = useMemo(() => {
+    const counts = { published: 0, draft: 0, trash: 0, all: products.length };
+    for (const p of products) {
+      const st = p.status || 'published';
+      if (st === 'published') counts.published++;
+      else if (st === 'draft') counts.draft++;
+      else if (st === 'trash') counts.trash++;
+    }
+    return counts;
+  }, [products]);
+
   const filteredProducts = useMemo(() => {
     return products.filter((p) => {
+      const st = p.status || 'published';
+      if (productStatusFilter !== 'all' && st !== productStatusFilter) return false;
       if (productCatFilter !== 'all' && p.categorySlug !== productCatFilter) return false;
       if (productSearch.trim()) {
         const q = productSearch.toLowerCase();
@@ -168,7 +184,7 @@ export default function AdminDashboardPage() {
       }
       return true;
     });
-  }, [products, productSearch, productCatFilter]);
+  }, [products, productSearch, productCatFilter, productStatusFilter]);
 
   const filteredCustomers = useMemo(() => {
     return customers.filter((c) => {
@@ -260,12 +276,43 @@ export default function AdminDashboardPage() {
     }
   };
 
-  const handleDeleteProduct = async (prod: Product) => {
-    if (!window.confirm(`Yakin ingin menghapus "${prod.shortTitle}"?`)) return;
-    const res = await api.products.remove(prod.id);
+  const handleProductStatusChange = async (
+    prod: Product,
+    nextStatus: 'published' | 'draft' | 'trash'
+  ) => {
+    const res = await api.products.updateStatus(prod.id, nextStatus);
     if (res.success) {
-      setProducts((prev) => prev.filter((p) => p.id !== prod.id));
-      showToast('Produk Dihapus', prod.shortTitle, 'info');
+      setProducts((prev) =>
+        prev.map((p) => (p.id === prod.id ? { ...p, status: nextStatus } : p))
+      );
+      const label =
+        nextStatus === 'published'
+          ? 'Dipublikasikan'
+          : nextStatus === 'draft'
+          ? 'Dipindahkan ke Draft'
+          : 'Dipindahkan ke Trash';
+      showToast(`Produk ${label} ✅`, prod.shortTitle, 'info');
+    } else {
+      showToast('Gagal Ubah Status', res.message || 'Coba lagi.', 'warning');
+    }
+  };
+
+  const handleDeleteProduct = async (prod: Product, permanent = false) => {
+    const msg = permanent
+      ? `Hapus PERMANEN "${prod.shortTitle}"? Data tidak bisa dikembalikan!`
+      : `Pindahkan "${prod.shortTitle}" ke Trash?`;
+    if (!window.confirm(msg)) return;
+    const res = await api.products.remove(prod.id, permanent);
+    if (res.success) {
+      if (permanent) {
+        setProducts((prev) => prev.filter((p) => p.id !== prod.id));
+        showToast('Produk Dihapus Permanen', prod.shortTitle, 'info');
+      } else {
+        setProducts((prev) =>
+          prev.map((p) => (p.id === prod.id ? { ...p, status: 'trash' } : p))
+        );
+        showToast('Produk Dipindahkan ke Trash', prod.shortTitle, 'info');
+      }
     } else {
       showToast('Gagal Hapus Produk', res.message || 'Produk mungkin terkait dengan pesanan.', 'warning');
     }
@@ -759,8 +806,46 @@ export default function AdminDashboardPage() {
             </button>
           </div>
 
+          {/* Product Status Filter Tabs: Published / Draft / Trash / Semua */}
+          <div className="flex items-center gap-2 flex-wrap">
+            {(
+              [
+                { id: 'published', label: 'Published', count: productStatusCounts.published, activeClass: 'bg-emerald-300 text-emerald-950' },
+                { id: 'draft', label: 'Draft', count: productStatusCounts.draft, activeClass: 'bg-[#ffe081] text-[#231b00]' },
+                { id: 'trash', label: 'Trash', count: productStatusCounts.trash, activeClass: 'bg-rose-200 text-rose-950' },
+                { id: 'all', label: 'Semua', count: productStatusCounts.all, activeClass: 'bg-[#eaddff] text-[#22055d]' },
+              ] as const
+            ).map((stTab) => {
+              const isActive = productStatusFilter === stTab.id;
+              return (
+                <button
+                  key={stTab.id}
+                  type="button"
+                  onClick={() => setProductStatusFilter(stTab.id)}
+                  className={`neo-btn px-3.5 py-2 rounded-xl border-2 border-[#1c1b1b] dark:border-[#484554] text-xs font-bold flex items-center gap-2 cursor-pointer ${
+                    isActive
+                      ? `${stTab.activeClass} neo-shadow-sm`
+                      : 'bg-white dark:bg-[#25242d] text-[#1c1b1b] dark:text-[#f5f3f7]'
+                  }`}
+                >
+                  <span>{stTab.label}</span>
+                  <span className="px-1.5 py-0.5 rounded-full bg-white/80 dark:bg-[#1b1a22] text-[#1c1b1b] dark:text-[#f5f3f7] border border-[#1c1b1b]/30 text-[10px] font-extrabold tabular-nums">
+                    {stTab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {filteredProducts.length === 0 ? (
+            <div className="p-8 rounded-2xl bg-white dark:bg-[#25242d] border-2 border-[#1c1b1b] text-center text-sm text-[#494551] dark:text-[#cbc4d1]">
+              Tidak ada produk dengan status <strong>{productStatusFilter}</strong>.
+            </div>
+          ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredProducts.map((prod) => (
+            {filteredProducts.map((prod) => {
+              const prodStatus = prod.status || 'published';
+              return (
               <div
                 key={prod.id}
                 className="p-4 rounded-2xl bg-white dark:bg-[#25242d] border-2 border-[#1c1b1b] dark:border-[#484554] neo-shadow-sm flex flex-col justify-between gap-3"
@@ -773,10 +858,23 @@ export default function AdminDashboardPage() {
                     className="w-16 h-16 rounded-xl object-cover border border-[#1c1b1b] shrink-0"
                   />
                   <div className="flex-1 min-w-0">
-                    <span className="text-[10px] font-extrabold text-[#674ba7] dark:text-[#d0bcff] uppercase">
-                      {prod.categoryLabel}
-                    </span>
-                    <h3 className="font-headline font-bold text-sm truncate">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="text-[10px] font-extrabold text-[#674ba7] dark:text-[#d0bcff] uppercase truncate">
+                        {prod.categoryLabel}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border border-[#1c1b1b] shrink-0 capitalize ${
+                          prodStatus === 'published'
+                            ? 'bg-emerald-200 text-emerald-950'
+                            : prodStatus === 'draft'
+                            ? 'bg-[#ffe081] text-[#231b00]'
+                            : 'bg-rose-200 text-rose-950'
+                        }`}
+                      >
+                        {prodStatus}
+                      </span>
+                    </div>
+                    <h3 className="font-headline font-bold text-sm truncate mt-0.5">
                       {prod.shortTitle}
                     </h3>
                     <div className="flex items-baseline gap-2 mt-0.5">
@@ -792,28 +890,28 @@ export default function AdminDashboardPage() {
                   </div>
                 </div>
 
-                <div className="pt-2.5 border-t border-[#1c1b1b]/15 dark:border-[#484554] flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => handleStockAdjust(prod, -1)}
-                      className="w-7 h-7 rounded-lg bg-[#f0eded] dark:bg-[#353440] border border-[#1c1b1b] font-bold text-xs cursor-pointer"
-                    >
-                      -
-                    </button>
-                    <span className={`text-xs font-extrabold tabular-nums px-1 ${prod.stock < 15 ? 'text-[#9b3e64] dark:text-[#fe8eb7]' : ''}`}>
-                      Stok: {prod.stock}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleStockAdjust(prod, 1)}
-                      className="w-7 h-7 rounded-lg bg-[#eaddff] text-[#22055d] border border-[#1c1b1b] font-bold text-xs cursor-pointer"
-                    >
-                      +
-                    </button>
-                  </div>
+                <div className="pt-2.5 border-t border-[#1c1b1b]/15 dark:border-[#484554] space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleStockAdjust(prod, -1)}
+                        className="w-7 h-7 rounded-lg bg-[#f0eded] dark:bg-[#353440] border border-[#1c1b1b] font-bold text-xs cursor-pointer"
+                      >
+                        -
+                      </button>
+                      <span className={`text-xs font-extrabold tabular-nums px-1 ${prod.stock < 15 ? 'text-[#9b3e64] dark:text-[#fe8eb7]' : ''}`}>
+                        Stok: {prod.stock}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleStockAdjust(prod, 1)}
+                        className="w-7 h-7 rounded-lg bg-[#eaddff] text-[#22055d] border border-[#1c1b1b] font-bold text-xs cursor-pointer"
+                      >
+                        +
+                      </button>
+                    </div>
 
-                  <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => router.push(`/admin/products/${prod.id}/edit`)}
@@ -821,18 +919,52 @@ export default function AdminDashboardPage() {
                     >
                       Edit
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteProduct(prod)}
-                      className="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-900 border border-[#1c1b1b] text-[11px] font-bold cursor-pointer"
-                    >
-                      Hapus
-                    </button>
+                  </div>
+
+                  {/* Status Actions: Published / Draft / Trash */}
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {prodStatus !== 'published' && (
+                      <button
+                        type="button"
+                        onClick={() => handleProductStatusChange(prod, 'published')}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-200 text-emerald-950 border border-[#1c1b1b] text-[11px] font-bold cursor-pointer"
+                      >
+                        Publish
+                      </button>
+                    )}
+                    {prodStatus !== 'draft' && (
+                      <button
+                        type="button"
+                        onClick={() => handleProductStatusChange(prod, 'draft')}
+                        className="px-2.5 py-1 rounded-lg bg-[#f0eded] dark:bg-[#353440] text-[#1c1b1b] dark:text-[#f5f3f7] border border-[#1c1b1b] text-[11px] font-bold cursor-pointer"
+                      >
+                        {prodStatus === 'trash' ? 'Pulihkan ke Draft' : 'Jadikan Draft'}
+                      </button>
+                    )}
+                    {prodStatus !== 'trash' ? (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteProduct(prod, false)}
+                        className="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-900 border border-[#1c1b1b] text-[11px] font-bold cursor-pointer ml-auto"
+                      >
+                        Trash
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteProduct(prod, true)}
+                        className="px-2.5 py-1 rounded-lg bg-rose-500 text-white border border-[#1c1b1b] text-[11px] font-bold cursor-pointer ml-auto"
+                      >
+                        Hapus Permanen
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
+          )}
         </div>
       )}
 

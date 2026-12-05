@@ -13,6 +13,8 @@ export async function GET(req: NextRequest) {
     const readyStockOnly = sp.get('readyStockOnly');
     const highRating = sp.get('highRating');
     const sort = sp.get('sort');
+    const statusParam = sp.get('status');
+    const includeAll = sp.get('includeAll') === 'true';
     const page = sp.get('page') || '1';
     const limit = sp.get('limit') || '8';
 
@@ -21,7 +23,21 @@ export async function GET(req: NextRequest) {
     const from = (pageNum - 1) * limitNum;
     const to = from + limitNum - 1;
 
+    let isAdmin = false;
+    if (includeAll || (statusParam && statusParam !== 'published')) {
+      const auth = await getAuthenticatedProfile(req);
+      isAdmin = auth.profile?.role === 'admin';
+    }
+
     let query = supabase.from('products').select('*', { count: 'exact' });
+
+    if (isAdmin) {
+      if (statusParam && statusParam !== 'all') {
+        query = query.eq('status', statusParam);
+      }
+    } else {
+      query = query.eq('status', 'published');
+    }
 
     if (category && category !== 'all') {
       query = query.eq('category_slug', category);
@@ -128,6 +144,7 @@ export async function POST(req: NextRequest) {
       is_trending: Boolean(p.isTrending),
       is_new_arrival: Boolean(p.isNewArrival),
       is_pre_order: Boolean(p.isPreOrder),
+      status: p.status === 'draft' || p.status === 'trash' ? p.status : 'published',
     });
 
     if (error) {
