@@ -6,7 +6,7 @@ import { useShop, OrderRecord } from '@/context/ShopContext';
 import { CATEGORIES, formatIDR, PRODUCTS, Product } from '@/data/products';
 import { api } from '@/services/api';
 
-type AdminTab = 'overview' | 'orders' | 'products' | 'vouchers' | 'customers';
+type AdminTab = 'overview' | 'orders' | 'products' | 'vouchers' | 'customers' | 'admins';
 
 interface VoucherRow {
   id: string;
@@ -75,9 +75,10 @@ export default function AdminDashboardPage() {
     min_spend: '50000',
   });
 
-  // Customers state
+  // Customers & Admins state
   const [customers, setCustomers] = useState<CustomerRow[]>([]);
   const [customerSearch, setCustomerSearch] = useState('');
+  const [adminSearch, setAdminSearch] = useState('');
 
   const isAdminUser =
     currentUser &&
@@ -131,12 +132,14 @@ export default function AdminDashboardPage() {
       statusCounts[st] = (statusCounts[st] || 0) + 1;
     }
 
+    const customerCount = customers.filter((c) => c.role === 'customer').length;
+
     return {
       totalRevenue,
       totalOrders: orders.length,
       pendingActionCount,
       lowStockProducts,
-      totalCustomers: customers.length,
+      totalCustomers: customerCount,
       statusCounts,
     };
   }, [orders, products, customers]);
@@ -188,17 +191,39 @@ export default function AdminDashboardPage() {
     });
   }, [products, productSearch, productCatFilter, productStatusFilter, lowStockOnly]);
 
+  const customerAccounts = useMemo(
+    () => customers.filter((c) => c.role !== 'admin'),
+    [customers]
+  );
+
+  const adminAccounts = useMemo(
+    () => customers.filter((c) => c.role === 'admin'),
+    [customers]
+  );
+
   const filteredCustomers = useMemo(() => {
-    return customers.filter((c) => {
+    return customerAccounts.filter((c) => {
       if (!customerSearch.trim()) return true;
       const q = customerSearch.toLowerCase();
       return (
         c.full_name.toLowerCase().includes(q) ||
         c.email.toLowerCase().includes(q) ||
-        c.role.toLowerCase().includes(q)
+        c.tier.toLowerCase().includes(q)
       );
     });
-  }, [customers, customerSearch]);
+  }, [customerAccounts, customerSearch]);
+
+  const filteredAdmins = useMemo(() => {
+    return adminAccounts.filter((c) => {
+      if (!adminSearch.trim()) return true;
+      const q = adminSearch.toLowerCase();
+      return (
+        c.full_name.toLowerCase().includes(q) ||
+        c.email.toLowerCase().includes(q) ||
+        c.tier.toLowerCase().includes(q)
+      );
+    });
+  }, [adminAccounts, adminSearch]);
 
   if (!currentUser) {
     return (
@@ -376,8 +401,72 @@ export default function AdminDashboardPage() {
     { id: 'orders', label: 'Pesanan', icon: 'receipt_long', badge: analytics.totalOrders },
     { id: 'products', label: 'Produk & Stok', icon: 'inventory_2', badge: products.length },
     { id: 'vouchers', label: 'Voucher & Promo', icon: 'confirmation_number', badge: vouchers.length },
-    { id: 'customers', label: 'Pelanggan', icon: 'group', badge: customers.length },
+    { id: 'customers', label: 'Pelanggan', icon: 'group', badge: customerAccounts.length },
+    { id: 'admins', label: 'Pengelola / Admin', icon: 'admin_panel_settings', badge: adminAccounts.length },
   ];
+
+  const renderAccountCard = (cust: CustomerRow) => (
+    <div
+      key={cust.id}
+      className="p-4 rounded-2xl bg-white dark:bg-[#25242d] border-2 border-[#1c1b1b] dark:border-[#484554] neo-shadow-sm space-y-3"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <div className="flex items-center gap-2">
+            <h3 className="font-headline font-bold text-sm">{cust.full_name}</h3>
+            <span
+              className={`px-2 py-0.5 rounded-full text-[10px] font-bold border border-[#1c1b1b] uppercase ${
+                cust.role === 'admin' ? 'bg-[#674ba7] text-white' : 'bg-[#eaddff] text-[#22055d]'
+              }`}
+            >
+              {cust.role}
+            </span>
+          </div>
+          <p className="text-xs text-[#494551] dark:text-[#cbc4d1]">{cust.email}</p>
+          {cust.phone && (
+            <p className="text-[11px] text-[#494551] dark:text-[#cbc4d1]">{cust.phone}</p>
+          )}
+        </div>
+        <span className="px-2.5 py-1 rounded-full bg-[#ffe081] text-[#231b00] border border-[#1c1b1b] text-xs font-bold tabular-nums">
+          ✨ {cust.points.toLocaleString('id-ID')} Poin
+        </span>
+      </div>
+
+      <div className="pt-2.5 border-t border-[#1c1b1b]/15 dark:border-[#484554] flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
+          <select
+            value={cust.tier}
+            onChange={(e) => handleUpdateCustomer(cust, { tier: e.target.value })}
+            className="px-2.5 py-1 rounded-lg bg-[#f6f3f2] dark:bg-[#1b1a22] border border-[#1c1b1b] text-[11px] font-bold cursor-pointer"
+          >
+            <option value="Member Reguler">Member Reguler</option>
+            <option value="VIP Member">VIP Member</option>
+            <option value="Super Admin">Super Admin</option>
+          </select>
+          <select
+            value={cust.role}
+            onChange={(e) =>
+              handleUpdateCustomer(cust, {
+                role: e.target.value as 'admin' | 'customer',
+              })
+            }
+            className="px-2.5 py-1 rounded-lg bg-[#f6f3f2] dark:bg-[#1b1a22] border border-[#1c1b1b] text-[11px] font-bold cursor-pointer"
+          >
+            <option value="customer">customer</option>
+            <option value="admin">admin</option>
+          </select>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => handleUpdateCustomer(cust, { points: cust.points + 100 })}
+          className="px-2.5 py-1 rounded-lg bg-[#ffd9e3] text-[#3e0020] border border-[#1c1b1b] text-[11px] font-bold cursor-pointer"
+        >
+          +100 Poin
+        </button>
+      </div>
+    </div>
+  );
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
@@ -1098,79 +1187,57 @@ export default function AdminDashboardPage() {
                 type="search"
                 value={customerSearch}
                 onChange={(e) => setCustomerSearch(e.target.value)}
-                placeholder="Cari nama, email, atau role pelanggan..."
+                placeholder="Cari nama, email, atau tier pelanggan..."
                 className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] text-xs font-semibold"
               />
             </div>
             <span className="text-xs font-bold text-[#494551] dark:text-[#cbc4d1]">
-              Total: {filteredCustomers.length} Akun
+              Total: {filteredCustomers.length} Pelanggan
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {filteredCustomers.map((cust) => (
-              <div
-                key={cust.id}
-                className="p-4 rounded-2xl bg-white dark:bg-[#25242d] border-2 border-[#1c1b1b] dark:border-[#484554] neo-shadow-sm space-y-3"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h3 className="font-headline font-bold text-sm">{cust.full_name}</h3>
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border border-[#1c1b1b] uppercase ${
-                          cust.role === 'admin' ? 'bg-[#674ba7] text-white' : 'bg-[#eaddff] text-[#22055d]'
-                        }`}
-                      >
-                        {cust.role}
-                      </span>
-                    </div>
-                    <p className="text-xs text-[#494551] dark:text-[#cbc4d1]">{cust.email}</p>
-                    {cust.phone && (
-                      <p className="text-[11px] text-[#494551] dark:text-[#cbc4d1]">{cust.phone}</p>
-                    )}
-                  </div>
-                  <span className="px-2.5 py-1 rounded-full bg-[#ffe081] text-[#231b00] border border-[#1c1b1b] text-xs font-bold tabular-nums">
-                    ✨ {cust.points.toLocaleString('id-ID')} Poin
-                  </span>
-                </div>
+          {filteredCustomers.length === 0 ? (
+            <div className="p-8 rounded-2xl bg-white dark:bg-[#25242d] border-2 border-[#1c1b1b] text-center text-sm text-[#494551] dark:text-[#cbc4d1]">
+              Belum ada akun pelanggan yang cocok.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {filteredCustomers.map(renderAccountCard)}
+            </div>
+          )}
+        </div>
+      )}
 
-                <div className="pt-2.5 border-t border-[#1c1b1b]/15 dark:border-[#484554] flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
-                    <select
-                      value={cust.tier}
-                      onChange={(e) => handleUpdateCustomer(cust, { tier: e.target.value })}
-                      className="px-2.5 py-1 rounded-lg bg-[#f6f3f2] dark:bg-[#1b1a22] border border-[#1c1b1b] text-[11px] font-bold cursor-pointer"
-                    >
-                      <option value="Member Reguler">Member Reguler</option>
-                      <option value="VIP Member">VIP Member</option>
-                      <option value="Super Admin">Super Admin</option>
-                    </select>
-                    <select
-                      value={cust.role}
-                      onChange={(e) =>
-                        handleUpdateCustomer(cust, {
-                          role: e.target.value as 'admin' | 'customer',
-                        })
-                      }
-                      className="px-2.5 py-1 rounded-lg bg-[#f6f3f2] dark:bg-[#1b1a22] border border-[#1c1b1b] text-[11px] font-bold cursor-pointer"
-                    >
-                      <option value="customer">customer</option>
-                      <option value="admin">admin</option>
-                    </select>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => handleUpdateCustomer(cust, { points: cust.points + 100 })}
-                    className="px-2.5 py-1 rounded-lg bg-[#ffd9e3] text-[#3e0020] border border-[#1c1b1b] text-[11px] font-bold cursor-pointer"
-                  >
-                    +100 Poin
-                  </button>
-                </div>
-              </div>
-            ))}
+      {/* TAB 6: ADMINS */}
+      {tab === 'admins' && (
+        <div className="space-y-4">
+          <div className="p-4 rounded-2xl bg-white dark:bg-[#25242d] border-2 border-[#1c1b1b] dark:border-[#484554] neo-shadow-sm flex items-center justify-between gap-3">
+            <div className="relative flex-1 max-w-md">
+              <span className="material-symbols-outlined text-base absolute left-3 top-2.5 text-[#494551]">
+                search
+              </span>
+              <input
+                type="search"
+                value={adminSearch}
+                onChange={(e) => setAdminSearch(e.target.value)}
+                placeholder="Cari nama, email, atau tier pengelola..."
+                className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] text-xs font-semibold"
+              />
+            </div>
+            <span className="text-xs font-bold text-[#494551] dark:text-[#cbc4d1]">
+              Total: {filteredAdmins.length} Pengelola
+            </span>
           </div>
+
+          {filteredAdmins.length === 0 ? (
+            <div className="p-8 rounded-2xl bg-white dark:bg-[#25242d] border-2 border-[#1c1b1b] text-center text-sm text-[#494551] dark:text-[#cbc4d1]">
+              Belum ada akun admin yang cocok.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {filteredAdmins.map(renderAccountCard)}
+            </div>
+          )}
         </div>
       )}
 
