@@ -13,20 +13,35 @@ const createUserSchema = z.object({
   points: z.number().int().nonnegative().optional(),
 });
 
+function isSuperAdminProfile(profile: { role?: string; tier?: string } | null): boolean {
+  if (!profile) return false;
+  return (
+    profile.role === 'super_admin' ||
+    (profile.role === 'admin' && (profile.tier || '').toLowerCase() === 'super admin')
+  );
+}
+
 export async function GET(req: NextRequest) {
   try {
     const { supabase, user, profile } = await getAuthenticatedProfile(req);
-    if (!user || profile?.role !== 'admin') {
+    if (!user || (profile?.role !== 'admin' && profile?.role !== 'super_admin')) {
       return NextResponse.json(
         { success: false, message: 'Akses ditolak. Memerlukan hak Admin.' },
         { status: 403 }
       );
     }
 
-    const { data: users, error } = await supabase
+    let query = supabase
       .from('profiles')
       .select('id, email, full_name, phone, role, points, tier, created_at')
       .order('created_at', { ascending: false });
+
+    // Admin Toko cannot view/manage Admin or Super Admin accounts
+    if (!isSuperAdminProfile(profile)) {
+      query = query.neq('role', 'admin').neq('role', 'super_admin');
+    }
+
+    const { data: users, error } = await query;
 
     if (error) {
       return NextResponse.json({ success: false, message: error.message }, { status: 500 });
@@ -42,7 +57,7 @@ export async function GET(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   try {
     const { supabase, user, profile } = await getAuthenticatedProfile(req);
-    if (!user || profile?.role !== 'admin') {
+    if (!user || (profile?.role !== 'admin' && profile?.role !== 'super_admin')) {
       return NextResponse.json(
         { success: false, message: 'Akses ditolak. Memerlukan hak Admin.' },
         { status: 403 }
@@ -54,8 +69,30 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ success: false, message: 'ID user wajib diisi.' }, { status: 400 });
     }
 
+    const { data: targetUser } = await supabase
+      .from('profiles')
+      .select('id, role')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (
+      (targetUser?.role === 'admin' || targetUser?.role === 'super_admin') &&
+      !isSuperAdminProfile(profile)
+    ) {
+      return NextResponse.json(
+        { success: false, message: 'Hanya Super Admin yang dapat mengelola akun Admin.' },
+        { status: 403 }
+      );
+    }
+
     const updates: Record<string, any> = {};
     if (tier === 'Member Reguler' || tier === 'VIP Member') updates.tier = tier;
+    if (
+      isSuperAdminProfile(profile) &&
+      (tier === 'Super Admin' || tier === 'Admin Toko')
+    ) {
+      updates.tier = tier;
+    }
     if (points !== undefined) updates.points = Math.max(0, Number(points));
 
     const { error } = await supabase
@@ -77,7 +114,7 @@ export async function PATCH(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const { supabase, user, profile } = await getAuthenticatedProfile(req);
-    if (!user || profile?.role !== 'admin') {
+    if (!user || (profile?.role !== 'admin' && profile?.role !== 'super_admin')) {
       return NextResponse.json(
         { success: false, message: 'Akses ditolak. Memerlukan hak Admin.' },
         { status: 403 }
@@ -97,6 +134,12 @@ export async function POST(req: NextRequest) {
     }
 
     const { fullName, email, password, phone, role, tier, points } = parsed.data;
+    if (role === 'admin' && !isSuperAdminProfile(profile)) {
+      return NextResponse.json(
+        { success: false, message: 'Hanya Super Admin yang dapat menambahkan akun Admin.' },
+        { status: 403 }
+      );
+    }
     const cleanEmail = email.trim().toLowerCase();
     const defaultTier = role === 'admin' ? tier || 'Super Admin' : tier || 'Member Reguler';
     const defaultPoints = points ?? (role === 'admin' ? 9999 : 100);
@@ -199,6 +242,101 @@ export async function POST(req: NextRequest) {
     console.error('Admin create user error:', error);
     return NextResponse.json(
       { success: false, message: 'Gagal menambahkan akun baru.' },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const { supabase, user, profile } = await getAuthenticatedProfile(req);
+    if (!user || !isSuperAdminProfile(profile)) {
+      return NextResponse.json(
+        { success: false, message: 'Akses ditolak. Hanya Super Admin yang dapat menghapus akun Admin.' },
+        { status: 403 }
+      );
+    }
+
+    const url = new URL(req.url);
+    let targetId = url.searchParams.get('id') || '';
+    if (!targetId) {
+      try {
+        const body = await req.json();
+        targetId = body?.id || '';
+      } catch {
+        // ignore empty body
+      }
+    }
+
+    if (!targetId) {
+      return NextResponse.json({ success: false, message: 'ID akun wajib diisi.' }, { status: 400 });
+    }
+
+    if (targetId === user.id) {
+      return NextResponse.json(
+        { success: false, message: 'Tidak dapat menghapus akun Anda sendiri.' },
+        { status: 400 }
+      );
+    }
+
+    const { data: targetUser } = await supabase
+      .from('profiles')
+      .select('id, email, full_name, role')
+      .eq('id', targetId)
+      .maybeSingle();
+
+    if (!targetUser) {
+      return NextResponse.json({ success: false, message: 'Akun tidak ditemukan.' }, { status: 404 });
+    }
+
+    const supabaseUrl =
+      process.env.NEXT_PUBLIC_SUPABASE_URL ||
+      process.env.SUPABASE_PROJECT_URL ||
+      '';
+    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+
+    if (serviceRoleKey) {
+      const adminClient = createClient(supabaseUrl, serviceRoleKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const { error: delAuthErr } = await adminClient.auth.admin.deleteUser(targetId);
+      if (delAuthErr) {
+        return NextResponse.json(
+          { success: false, message: delAuthErr.message || 'Gagal menghapus user dari Supabase Auth.' },
+          { status: 500 }
+        );
+      }
+      return NextResponse.json({
+        success: true,
+        message: `Akun ${targetUser.full_name} berhasil dihapus permanen.`,
+      });
+    }
+
+    const { error: delProfileErr, count } = await supabase
+      .from('profiles')
+      .delete({ count: 'exact' })
+      .eq('id', targetId);
+
+    if (delProfileErr || !count) {
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            delProfileErr?.message ||
+            'Penghapusan akun memerlukan SUPABASE_SERVICE_ROLE_KEY di .env atau policy DELETE di Supabase.',
+        },
+        { status: 400 }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: `Akun ${targetUser.full_name} berhasil dihapus.`,
+    });
+  } catch (error) {
+    console.error('Admin delete user error:', error);
+    return NextResponse.json(
+      { success: false, message: 'Gagal menghapus akun.' },
       { status: 500 }
     );
   }

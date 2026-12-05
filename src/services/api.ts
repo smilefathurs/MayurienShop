@@ -270,6 +270,14 @@ export const api = {
       });
       return res.json();
     },
+
+    async deleteUser(id: string): Promise<{ success: boolean; message?: string }> {
+      const res = await fetch(`${API_BASE}/admin/users?id=${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: { ...getAuthHeader() },
+      });
+      return res.json();
+    },
   },
 
   orders: {

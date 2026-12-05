@@ -116,6 +116,19 @@ export default function AdminDashboardPage() {
       currentUser.role === 'super_admin' ||
       currentUser.tier?.toLowerCase() === 'super admin');
 
+  const isSuperAdmin = Boolean(
+    currentUser &&
+      (currentUser.role === 'super_admin' ||
+        (currentUser.role === 'admin' &&
+          currentUser.tier?.toLowerCase() === 'super admin'))
+  );
+
+  useEffect(() => {
+    if (tab === 'admins' && currentUser && !isSuperAdmin) {
+      setTab('overview');
+    }
+  }, [tab, currentUser, isSuperAdmin]);
+
   const fetchAllAdminData = useCallback(async () => {
     if (!isAdminUser) return;
     setIsRefreshing(true);
@@ -436,7 +449,33 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const handleDeleteAdmin = async (cust: CustomerRow) => {
+    if (!isSuperAdmin) return;
+    if (
+      !window.confirm(
+        `Hapus akun admin "${cust.full_name}" (${cust.email}) secara permanen?`
+      )
+    ) {
+      return;
+    }
+    const res = await api.admin.deleteUser(cust.id);
+    if (res.success) {
+      setCustomers((prev) => prev.filter((c) => c.id !== cust.id));
+      showToast('Admin Dihapus', cust.full_name, 'info');
+    } else {
+      showToast('Gagal Hapus Admin', res.message || 'Coba lagi.', 'warning');
+    }
+  };
+
   const openCreateAccountModal = (role: 'customer' | 'admin') => {
+    if (role === 'admin' && !isSuperAdmin) {
+      showToast(
+        'Akses Ditolak',
+        'Hanya Super Admin yang dapat menambahkan akun Admin.',
+        'warning'
+      );
+      return;
+    }
     setAccountForm({
       fullName: '',
       email: '',
@@ -486,7 +525,16 @@ export default function AdminDashboardPage() {
     { id: 'products', label: 'Produk & Stok', icon: 'inventory_2', badge: products.length },
     { id: 'vouchers', label: 'Voucher & Promo', icon: 'confirmation_number', badge: vouchers.length },
     { id: 'customers', label: 'Pelanggan', icon: 'group', badge: customerAccounts.length },
-    { id: 'admins', label: 'Pengelola / Admin', icon: 'admin_panel_settings', badge: adminAccounts.length },
+    ...(isSuperAdmin
+      ? [
+          {
+            id: 'admins' as const,
+            label: 'Pengelola / Admin',
+            icon: 'admin_panel_settings',
+            badge: adminAccounts.length,
+          },
+        ]
+      : []),
   ];
 
   const renderAccountCard = (cust: CustomerRow) => (
@@ -518,9 +566,20 @@ export default function AdminDashboardPage() {
 
       <div className="pt-2.5 border-t border-[#1c1b1b]/15 dark:border-[#484554] flex flex-wrap items-center justify-between gap-2">
         {cust.role === 'admin' ? (
-          <span className="px-2.5 py-1 rounded-lg bg-[#eaddff] text-[#22055d] border border-[#1c1b1b] text-[11px] font-bold">
-            {cust.tier}
-          </span>
+          isSuperAdmin && cust.id !== currentUser?.id ? (
+            <select
+              value={cust.tier}
+              onChange={(e) => handleUpdateCustomer(cust, { tier: e.target.value })}
+              className="px-2.5 py-1 rounded-lg bg-[#f6f3f2] dark:bg-[#1b1a22] border border-[#1c1b1b] text-[11px] font-bold cursor-pointer"
+            >
+              <option value="Super Admin">Super Admin</option>
+              <option value="Admin Toko">Admin Toko</option>
+            </select>
+          ) : (
+            <span className="px-2.5 py-1 rounded-lg bg-[#eaddff] text-[#22055d] border border-[#1c1b1b] text-[11px] font-bold">
+              {cust.tier}
+            </span>
+          )
         ) : (
           <div className="flex items-center gap-1.5">
             <select
@@ -534,13 +593,30 @@ export default function AdminDashboardPage() {
           </div>
         )}
 
-        <button
-          type="button"
-          onClick={() => handleUpdateCustomer(cust, { points: cust.points + 100 })}
-          className="px-2.5 py-1 rounded-lg bg-[#ffd9e3] text-[#3e0020] border border-[#1c1b1b] text-[11px] font-bold cursor-pointer"
-        >
-          +100 Poin
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => handleUpdateCustomer(cust, { points: cust.points + 100 })}
+            className="px-2.5 py-1 rounded-lg bg-[#ffd9e3] text-[#3e0020] border border-[#1c1b1b] text-[11px] font-bold cursor-pointer"
+          >
+            +100 Poin
+          </button>
+          {cust.role === 'admin' && isSuperAdmin && (
+            cust.id === currentUser?.id ? (
+              <span className="px-2 py-1 rounded-lg bg-[#f6f3f2] dark:bg-[#1b1a22] border border-[#1c1b1b]/20 text-[10px] font-bold text-[#494551] dark:text-[#cbc4d1]">
+                Akun Anda
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => handleDeleteAdmin(cust)}
+                className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white border border-[#1c1b1b] text-[11px] font-bold cursor-pointer"
+              >
+                Hapus
+              </button>
+            )
+          )}
+        </div>
       </div>
     </div>
   );
@@ -1566,8 +1642,8 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* TAB 6: ADMINS */}
-      {tab === 'admins' && (
+      {/* TAB 6: ADMINS (Super Admin Only) */}
+      {isSuperAdmin && tab === 'admins' && (
         <div className="space-y-4">
           <div className="p-4 rounded-2xl bg-white dark:bg-[#25242d] border-2 border-[#1c1b1b] dark:border-[#484554] neo-shadow-sm flex items-center justify-between gap-3">
             <div className="relative flex-1 max-w-md">
