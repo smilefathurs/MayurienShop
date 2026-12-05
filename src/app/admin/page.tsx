@@ -157,7 +157,7 @@ export default function AdminDashboardPage() {
       (o) => o.status === 'paid' || o.status === 'pending_payment' || o.status === 'processing'
     ).length;
     const lowStockProducts = products.filter(
-      (p) => (p.status || 'published') === 'published' && p.stock < 15
+      (p) => (p.status || 'published') === 'published' && p.stock < 5
     );
 
     const statusCounts: Record<string, number> = {};
@@ -214,7 +214,7 @@ export default function AdminDashboardPage() {
     return products.filter((p) => {
       const st = p.status || 'published';
       if (productStatusFilter !== 'all' && st !== productStatusFilter) return false;
-      if (lowStockOnly && p.stock >= 15) return false;
+      if (lowStockOnly && p.stock >= 5) return false;
       if (productCatFilter !== 'all' && p.categorySlug !== productCatFilter) return false;
       if (minPrice !== null && !Number.isNaN(minPrice) && p.price < minPrice) return false;
       if (maxPrice !== null && !Number.isNaN(maxPrice) && p.price > maxPrice) return false;
@@ -671,7 +671,7 @@ export default function AdminDashboardPage() {
                 {products.length} SKU
               </p>
               <p className="text-[11px] font-bold text-amber-700 dark:text-[#ffe081]">
-                {analytics.lowStockProducts.length} produk stok menipis (&lt;15)
+                {analytics.lowStockProducts.length} produk stok menipis (&lt;5)
               </p>
             </div>
 
@@ -738,7 +738,7 @@ export default function AdminDashboardPage() {
               </div>
               {analytics.lowStockProducts.length === 0 ? (
                 <p className="text-xs text-[#494551] dark:text-[#cbc4d1]">
-                  Semua stok produk aman (&ge; 15 pcs) ✨
+                  Semua stok produk aman (&ge; 5 pcs) ✨
                 </p>
               ) : (
                 <div className="space-y-2.5">
@@ -1137,7 +1137,7 @@ export default function AdminDashboardPage() {
                 }`}
               >
                 <span className="material-symbols-outlined text-sm">warning</span>
-                <span>Stok Menipis (&lt;15)</span>
+                <span>Stok Menipis (&lt;5)</span>
                 <span className="px-1.5 py-0.5 rounded-full bg-white/80 dark:bg-[#1b1a22] text-[#1c1b1b] dark:text-[#f5f3f7] border border-[#1c1b1b]/30 text-[10px] font-extrabold tabular-nums">
                   {analytics.lowStockProducts.length}
                 </span>
@@ -1230,7 +1230,7 @@ export default function AdminDashboardPage() {
                         >
                           -
                         </button>
-                        <span className={`text-xs font-extrabold tabular-nums px-1.5 ${prod.stock < 15 ? 'text-[#9b3e64] dark:text-[#fe8eb7]' : ''}`}>
+                        <span className={`text-xs font-extrabold tabular-nums px-1.5 ${prod.stock < 5 ? 'text-[#9b3e64] dark:text-[#fe8eb7]' : ''}`}>
                           Stok: {prod.stock}
                         </span>
                         <button
@@ -1354,7 +1354,7 @@ export default function AdminDashboardPage() {
                       >
                         -
                       </button>
-                      <span className={`text-xs font-extrabold tabular-nums px-1 ${prod.stock < 15 ? 'text-[#9b3e64] dark:text-[#fe8eb7]' : ''}`}>
+                      <span className={`text-xs font-extrabold tabular-nums px-1 ${prod.stock < 5 ? 'text-[#9b3e64] dark:text-[#fe8eb7]' : ''}`}>
                         Stok: {prod.stock}
                       </span>
                       <button
