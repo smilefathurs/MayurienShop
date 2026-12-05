@@ -47,6 +47,23 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
   const [imageUrl, setImageUrl] = useState(
     initialProduct?.imageUrl || CATEGORIES[0].imageUrl
   );
+  const buildGalleryList = (prod?: Product | null): string[] => {
+    if (!prod) return [CATEGORIES[0].imageUrl];
+    const urls: string[] = [];
+    if (prod.imageUrl) urls.push(prod.imageUrl);
+    if (Array.isArray(prod.gallery)) {
+      for (const g of prod.gallery) {
+        if (g?.url && !urls.includes(g.url)) urls.push(g.url);
+      }
+    }
+    return urls.length > 0 ? urls : [CATEGORIES[0].imageUrl];
+  };
+  const [galleryImages, setGalleryImages] = useState<string[]>(() =>
+    buildGalleryList(initialProduct)
+  );
+  const [activeImageIdx, setActiveImageIdx] = useState(0);
+  const [newGalleryUrl, setNewGalleryUrl] = useState('');
+  const [isPreviewModalOpen, setIsPreviewModalOpen] = useState(false);
   const [description, setDescription] = useState(
     initialProduct?.description || ''
   );
@@ -84,6 +101,8 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
     setBadgeText(initialProduct.badgeText || '');
     setBadgeStyle(initialProduct.badgeStyle || 'new');
     setImageUrl(initialProduct.imageUrl);
+    setGalleryImages(buildGalleryList(initialProduct));
+    setActiveImageIdx(0);
     setDescription(initialProduct.description);
     setHighlightsText(initialProduct.highlights?.join('\n') || '');
     setVariantsText(
@@ -176,7 +195,13 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
         .map((l) => l.trim())
         .filter(Boolean);
 
-      const finalImage = imageUrl.trim() || cat.imageUrl;
+      const finalImage = imageUrl.trim() || galleryImages[0] || cat.imageUrl;
+      const mergedGallery = Array.from(
+        new Set([finalImage, ...galleryImages.filter(Boolean)])
+      ).map((url, idx) => ({
+        url,
+        alt: `${shortTitle.trim() || title.trim()} - Gambar ${idx + 1}`,
+      }));
 
       const payload: Partial<Product> = {
         title: title.trim(),
@@ -191,10 +216,7 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
         badgeText: badgeText.trim() || undefined,
         badgeStyle,
         imageUrl: finalImage,
-        gallery:
-          initialProduct?.gallery && initialProduct.gallery.length > 0
-            ? initialProduct.gallery
-            : [{ url: finalImage, alt: shortTitle.trim() || title.trim() }],
+        gallery: mergedGallery,
         description:
           description.trim() ||
           'Produk stationery estetik pilihan MayurienShop.',
@@ -525,20 +547,131 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
         {/* Right Column (4 Cols): Image Preview + Flags + Submit */}
         <div className="lg:col-span-4 space-y-6 lg:sticky lg:top-28">
           <section className="p-5 rounded-3xl bg-white dark:bg-[#25242d] border-2 border-[#1c1b1b] dark:border-[#484554] neo-shadow space-y-4">
-            <h2 className="font-headline font-bold text-base">Foto Produk</h2>
+            <div className="flex items-center justify-between">
+              <h2 className="font-headline font-bold text-base">
+                Foto Produk ({galleryImages.length})
+              </h2>
+              {galleryImages.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setIsPreviewModalOpen(true)}
+                  className="text-xs font-bold text-[#674ba7] dark:text-[#d0bcff] hover:underline flex items-center gap-1 cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-sm">zoom_in</span>
+                  Preview Besar
+                </button>
+              )}
+            </div>
 
-            <div className="aspect-square rounded-2xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] overflow-hidden flex items-center justify-center">
-              {imageUrl ? (
+            {/* Main Preview Container with Left/Right Controls */}
+            <div className="relative aspect-square rounded-2xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] overflow-hidden flex items-center justify-center group">
+              {galleryImages[activeImageIdx] || imageUrl ? (
                 <img
-                  src={imageUrl}
-                  alt={shortTitle || 'Preview'}
+                  src={galleryImages[activeImageIdx] || imageUrl}
+                  alt={`${shortTitle || 'Preview'} - ${activeImageIdx + 1}`}
                   referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
+                  onClick={() => setIsPreviewModalOpen(true)}
+                  className="w-full h-full object-cover cursor-zoom-in"
                 />
               ) : (
                 <span className="text-xs text-[#494551]">Belum ada gambar</span>
               )}
+
+              {galleryImages.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setActiveImageIdx((prev) =>
+                        prev === 0 ? galleryImages.length - 1 : prev - 1
+                      )
+                    }
+                    aria-label="Gambar sebelumnya"
+                    className="neo-btn absolute left-2.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 dark:bg-[#25242d]/90 text-[#1c1b1b] dark:text-[#f5f3f7] border-2 border-[#1c1b1b] neo-shadow-sm flex items-center justify-center cursor-pointer hover:bg-[#eaddff]"
+                  >
+                    <span className="material-symbols-outlined text-xl">chevron_left</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setActiveImageIdx((prev) =>
+                        prev === galleryImages.length - 1 ? 0 : prev + 1
+                      )
+                    }
+                    aria-label="Gambar berikutnya"
+                    className="neo-btn absolute right-2.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 dark:bg-[#25242d]/90 text-[#1c1b1b] dark:text-[#f5f3f7] border-2 border-[#1c1b1b] neo-shadow-sm flex items-center justify-center cursor-pointer hover:bg-[#eaddff]"
+                  >
+                    <span className="material-symbols-outlined text-xl">chevron_right</span>
+                  </button>
+                </>
+              )}
+
+              {galleryImages.length > 0 && (
+                <span className="absolute bottom-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-[#1c1b1b]/80 text-white text-[11px] font-bold tabular-nums">
+                  {activeImageIdx + 1} / {galleryImages.length}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => setIsPreviewModalOpen(true)}
+                aria-label="Buka preview gambar"
+                className="absolute bottom-2.5 right-2.5 w-8 h-8 rounded-lg bg-white/90 dark:bg-[#1b1a22]/90 border border-[#1c1b1b] flex items-center justify-center cursor-pointer hover:bg-[#eaddff]"
+              >
+                <span className="material-symbols-outlined text-base">fullscreen</span>
+              </button>
             </div>
+
+            {/* All Thumbnails Grid */}
+            {galleryImages.length > 0 && (
+              <div className="space-y-1.5">
+                <span className="block text-[11px] font-bold text-[#494551] dark:text-[#cbc4d1]">
+                  Semua Gambar Produk (klik thumbnail untuk preview):
+                </span>
+                <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
+                  {galleryImages.map((img, idx) => {
+                    const isSelected = activeImageIdx === idx;
+                    return (
+                      <div key={`${img}-${idx}`} className="relative group/thumb">
+                        <button
+                          type="button"
+                          onClick={() => setActiveImageIdx(idx)}
+                          className={`w-full aspect-square rounded-xl overflow-hidden border-2 cursor-pointer transition-all ${
+                            isSelected
+                              ? 'border-[#674ba7] dark:border-[#d0bcff] ring-2 ring-[#674ba7]/40'
+                              : 'border-[#1c1b1b]/40 dark:border-[#484554] opacity-75 hover:opacity-100'
+                          }`}
+                        >
+                          <img
+                            src={img}
+                            alt={`Thumbnail ${idx + 1}`}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                        </button>
+                        {galleryImages.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next = galleryImages.filter((_, i) => i !== idx);
+                              setGalleryImages(next);
+                              if (idx === 0 && next[0]) setImageUrl(next[0]);
+                              setActiveImageIdx((prev) =>
+                                prev >= next.length ? Math.max(0, next.length - 1) : prev
+                              );
+                            }}
+                            aria-label={`Hapus gambar ${idx + 1}`}
+                            title="Hapus gambar ini"
+                            className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-500 text-white border border-[#1c1b1b] text-[10px] font-bold flex items-center justify-center opacity-0 group-hover/thumb:opacity-100 transition-opacity cursor-pointer"
+                          >
+                            ×
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             <div>
               <label className="block text-xs font-bold mb-1.5">
@@ -548,10 +681,48 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
                 type="url"
                 required
                 value={imageUrl}
-                onChange={(e) => setImageUrl(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setImageUrl(val);
+                  setGalleryImages((prev) => {
+                    const rest = prev.slice(1);
+                    return val ? [val, ...rest.filter((u) => u !== val)] : rest;
+                  });
+                }}
                 placeholder="https://..."
                 className="w-full px-3 py-2 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] dark:border-[#484554] text-xs font-semibold"
               />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold mb-1.5">
+                Tambah Gambar Galeri (Opsional)
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="url"
+                  value={newGalleryUrl}
+                  onChange={(e) => setNewGalleryUrl(e.target.value)}
+                  placeholder="Tempel URL gambar tambahan..."
+                  className="flex-1 px-3 py-2 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] dark:border-[#484554] text-xs font-semibold"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const trimmed = newGalleryUrl.trim();
+                    if (!trimmed) return;
+                    if (!galleryImages.includes(trimmed)) {
+                      const next = [...galleryImages, trimmed];
+                      setGalleryImages(next);
+                      setActiveImageIdx(next.length - 1);
+                    }
+                    setNewGalleryUrl('');
+                  }}
+                  className="px-3 py-2 rounded-xl bg-[#eaddff] text-[#22055d] border-2 border-[#1c1b1b] text-xs font-bold shrink-0 cursor-pointer hover:bg-[#674ba7] hover:text-white"
+                >
+                  + Tambah
+                </button>
+              </div>
             </div>
 
             {/* Live Price Preview */}
@@ -613,6 +784,93 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
           </section>
         </div>
       </form>
+
+      {/* Lightbox Image Preview Modal with Left/Right Navigation */}
+      {isPreviewModalOpen && galleryImages.length > 0 && (
+        <div
+          onClick={() => setIsPreviewModalOpen(false)}
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative max-w-2xl w-full bg-white dark:bg-[#25242d] rounded-3xl border-2 border-[#1c1b1b] p-4 sm:p-5 neo-shadow-lg space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-headline font-bold text-sm text-[#1c1b1b] dark:text-[#f5f3f7]">
+                Preview Gambar ({activeImageIdx + 1} / {galleryImages.length})
+              </span>
+              <button
+                type="button"
+                onClick={() => setIsPreviewModalOpen(false)}
+                className="w-9 h-9 rounded-full bg-[#ffd9e3] text-[#3e0020] border-2 border-[#1c1b1b] flex items-center justify-center font-bold cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-lg">close</span>
+              </button>
+            </div>
+
+            <div className="relative aspect-square rounded-2xl overflow-hidden border-2 border-[#1c1b1b] bg-[#f6f3f2] dark:bg-[#1b1a22]">
+              <img
+                src={galleryImages[activeImageIdx]}
+                alt={`${shortTitle || 'Preview'} - ${activeImageIdx + 1}`}
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
+              />
+              {galleryImages.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setActiveImageIdx((prev) =>
+                        prev === 0 ? galleryImages.length - 1 : prev - 1
+                      )
+                    }
+                    aria-label="Gambar sebelumnya"
+                    className="neo-btn absolute left-3 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/95 dark:bg-[#25242d]/95 text-[#1c1b1b] dark:text-[#f5f3f7] border-2 border-[#1c1b1b] neo-shadow flex items-center justify-center cursor-pointer hover:bg-[#eaddff]"
+                  >
+                    <span className="material-symbols-outlined text-2xl">chevron_left</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setActiveImageIdx((prev) =>
+                        prev === galleryImages.length - 1 ? 0 : prev + 1
+                      )
+                    }
+                    aria-label="Gambar berikutnya"
+                    className="neo-btn absolute right-3 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/95 dark:bg-[#25242d]/95 text-[#1c1b1b] dark:text-[#f5f3f7] border-2 border-[#1c1b1b] neo-shadow flex items-center justify-center cursor-pointer hover:bg-[#eaddff]"
+                  >
+                    <span className="material-symbols-outlined text-2xl">chevron_right</span>
+                  </button>
+                </>
+              )}
+            </div>
+
+            {galleryImages.length > 1 && (
+              <div className="flex items-center justify-center gap-2 overflow-x-auto py-1">
+                {galleryImages.map((img, idx) => (
+                  <button
+                    key={`modal-thumb-${idx}`}
+                    type="button"
+                    onClick={() => setActiveImageIdx(idx)}
+                    className={`w-14 h-14 shrink-0 rounded-xl overflow-hidden border-2 cursor-pointer transition-all ${
+                      activeImageIdx === idx
+                        ? 'border-[#674ba7] ring-2 ring-[#674ba7]/40'
+                        : 'border-[#1c1b1b]/40 opacity-70 hover:opacity-100'
+                    }`}
+                  >
+                    <img
+                      src={img}
+                      alt={`Thumbnail ${idx + 1}`}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover"
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

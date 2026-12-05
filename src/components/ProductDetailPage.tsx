@@ -147,6 +147,36 @@ export const ProductDetailPage: React.FC<{ slug?: string }> = ({ slug }) => {
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 cursor-zoom-in"
             />
 
+            {/* Left / Right Navigation Arrows on Main Showcase */}
+            {gallery.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setActiveImageIndex((prev) =>
+                      prev === 0 ? gallery.length - 1 : prev - 1
+                    )
+                  }
+                  aria-label="Gambar sebelumnya"
+                  className="neo-btn absolute left-3 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-[#fcf9f8]/90 dark:bg-[#1b1a22]/90 text-[#1c1b1b] dark:text-[#f5f3f7] border-2 border-[#1c1b1b] neo-shadow-sm flex items-center justify-center cursor-pointer hover:bg-[#eaddff]"
+                >
+                  <span className="material-symbols-outlined text-xl">chevron_left</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setActiveImageIndex((prev) =>
+                      prev === gallery.length - 1 ? 0 : prev + 1
+                    )
+                  }
+                  aria-label="Gambar berikutnya"
+                  className="neo-btn absolute right-3 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-[#fcf9f8]/90 dark:bg-[#1b1a22]/90 text-[#1c1b1b] dark:text-[#f5f3f7] border-2 border-[#1c1b1b] neo-shadow-sm flex items-center justify-center cursor-pointer hover:bg-[#eaddff]"
+                >
+                  <span className="material-symbols-outlined text-xl">chevron_right</span>
+                </button>
+              </>
+            )}
+
             {/* Bottom-right Zoom Hint */}
             <button
               type="button"
@@ -158,12 +188,9 @@ export const ProductDetailPage: React.FC<{ slug?: string }> = ({ slug }) => {
             </button>
           </div>
 
-          {/* Thumbnail Switcher Row */}
-          <div className="grid grid-cols-4 gap-3 sm:gap-4">
-            {(gallery.length >= 4
-              ? gallery.slice(0, 4)
-              : [...gallery, ...gallery, ...gallery, ...gallery].slice(0, 4)
-            ).map((thumb, idx) => {
+          {/* Thumbnail Switcher Row (Shows all gallery images) */}
+          <div className="grid grid-cols-4 sm:grid-cols-5 gap-3 sm:gap-4">
+            {gallery.map((thumb, idx) => {
               const isSelected = activeImageIndex === idx;
               return (
                 <button
@@ -759,14 +786,44 @@ export const ProductDetailPage: React.FC<{ slug?: string }> = ({ slug }) => {
             >
               <span className="material-symbols-outlined">close</span>
             </button>
-            <img
-              src={currentImage.url}
-              alt={currentImage.alt}
-              referrerPolicy="no-referrer"
-              className="w-full aspect-square object-cover rounded-2xl border border-[#1c1b1b]"
-            />
+            <div className="relative">
+              <img
+                src={currentImage.url}
+                alt={currentImage.alt}
+                referrerPolicy="no-referrer"
+                className="w-full aspect-square object-cover rounded-2xl border border-[#1c1b1b]"
+              />
+              {gallery.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setActiveImageIndex((prev) =>
+                        prev === 0 ? gallery.length - 1 : prev - 1
+                      )
+                    }
+                    aria-label="Gambar sebelumnya"
+                    className="neo-btn absolute left-3 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/95 dark:bg-[#25242d]/95 text-[#1c1b1b] dark:text-[#f5f3f7] border-2 border-[#1c1b1b] neo-shadow flex items-center justify-center cursor-pointer hover:bg-[#eaddff]"
+                  >
+                    <span className="material-symbols-outlined text-2xl">chevron_left</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setActiveImageIndex((prev) =>
+                        prev === gallery.length - 1 ? 0 : prev + 1
+                      )
+                    }
+                    aria-label="Gambar berikutnya"
+                    className="neo-btn absolute right-3 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/95 dark:bg-[#25242d]/95 text-[#1c1b1b] dark:text-[#f5f3f7] border-2 border-[#1c1b1b] neo-shadow flex items-center justify-center cursor-pointer hover:bg-[#eaddff]"
+                  >
+                    <span className="material-symbols-outlined text-2xl">chevron_right</span>
+                  </button>
+                </>
+              )}
+            </div>
             <p className="mt-3 text-center font-headline font-bold text-sm text-[#1c1b1b] dark:text-[#f5f3f7]">
-              {selectedProduct.title} — {selectedColor}
+              {selectedProduct.title} — {selectedColor} ({activeImageIndex + 1}/{gallery.length})
             </p>
           </div>
         </div>
