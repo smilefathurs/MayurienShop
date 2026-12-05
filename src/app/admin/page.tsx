@@ -80,6 +80,7 @@ export default function AdminDashboardPage() {
   const [productCatFilter, setProductCatFilter] = useState('all');
   const [productStatusFilter, setProductStatusFilter] = useState<'published' | 'draft' | 'trash' | 'all'>('published');
   const [lowStockOnly, setLowStockOnly] = useState(false);
+  const [productViewMode, setProductViewMode] = useState<'grid-3' | 'grid-2' | 'list'>('grid-3');
 
   // Vouchers state
   const [vouchers, setVouchers] = useState<VoucherRow[]>([]);
@@ -988,29 +989,210 @@ export default function AdminDashboardPage() {
                 </button>
               );
             })}
-            <button
-              type="button"
-              onClick={() => setLowStockOnly((prev) => !prev)}
-              className={`neo-btn px-3.5 py-2 rounded-xl border-2 border-[#1c1b1b] dark:border-[#484554] text-xs font-bold flex items-center gap-1.5 cursor-pointer ml-auto ${
-                lowStockOnly
-                  ? 'bg-[#fe8eb7] text-[#3e0020] neo-shadow-sm'
-                  : 'bg-white dark:bg-[#25242d] text-[#9b3e64] dark:text-[#fe8eb7]'
-              }`}
-            >
-              <span className="material-symbols-outlined text-sm">warning</span>
-              <span>Stok Menipis (&lt;15)</span>
-              <span className="px-1.5 py-0.5 rounded-full bg-white/80 dark:bg-[#1b1a22] text-[#1c1b1b] dark:text-[#f5f3f7] border border-[#1c1b1b]/30 text-[10px] font-extrabold tabular-nums">
-                {analytics.lowStockProducts.length}
-              </span>
-            </button>
+            <div className="flex items-center gap-2 flex-wrap ml-auto">
+              {/* View Mode Switcher: 3 Kolom / 2 Kolom / Detail List */}
+              <div
+                role="group"
+                aria-label="Pilihan tampilan produk"
+                className="inline-flex items-center rounded-xl bg-white dark:bg-[#25242d] border-2 border-[#1c1b1b] dark:border-[#484554] p-0.5 gap-0.5"
+              >
+                {(
+                  [
+                    { id: 'grid-3', label: '3 Kolom', icon: 'grid_view' },
+                    { id: 'grid-2', label: '2 Kolom', icon: 'view_agenda' },
+                    { id: 'list', label: 'Detail List', icon: 'view_list' },
+                  ] as const
+                ).map((mode) => {
+                  const activeView = productViewMode === mode.id;
+                  return (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      onClick={() => setProductViewMode(mode.id)}
+                      title={`Tampilan ${mode.label}`}
+                      className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors ${
+                        activeView
+                          ? 'bg-[#674ba7] dark:bg-[#d0bcff] text-white dark:text-[#22055d]'
+                          : 'text-[#1c1b1b] dark:text-[#f5f3f7] hover:bg-[#f6f3f2] dark:hover:bg-[#32303d]'
+                      }`}
+                    >
+                      <span className="material-symbols-outlined text-sm">{mode.icon}</span>
+                      <span className="hidden sm:inline">{mode.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setLowStockOnly((prev) => !prev)}
+                className={`neo-btn px-3.5 py-2 rounded-xl border-2 border-[#1c1b1b] dark:border-[#484554] text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+                  lowStockOnly
+                    ? 'bg-[#fe8eb7] text-[#3e0020] neo-shadow-sm'
+                    : 'bg-white dark:bg-[#25242d] text-[#9b3e64] dark:text-[#fe8eb7]'
+                }`}
+              >
+                <span className="material-symbols-outlined text-sm">warning</span>
+                <span>Stok Menipis (&lt;15)</span>
+                <span className="px-1.5 py-0.5 rounded-full bg-white/80 dark:bg-[#1b1a22] text-[#1c1b1b] dark:text-[#f5f3f7] border border-[#1c1b1b]/30 text-[10px] font-extrabold tabular-nums">
+                  {analytics.lowStockProducts.length}
+                </span>
+              </button>
+            </div>
           </div>
 
           {filteredProducts.length === 0 ? (
             <div className="p-8 rounded-2xl bg-white dark:bg-[#25242d] border-2 border-[#1c1b1b] text-center text-sm text-[#494551] dark:text-[#cbc4d1]">
               Tidak ada produk dengan status <strong>{productStatusFilter}</strong>.
             </div>
+          ) : productViewMode === 'list' ? (
+            <div className="space-y-3">
+              {filteredProducts.map((prod) => {
+                const prodStatus = prod.status || 'published';
+                return (
+                  <div
+                    key={prod.id}
+                    className="p-4 rounded-2xl bg-white dark:bg-[#25242d] border-2 border-[#1c1b1b] dark:border-[#484554] neo-shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                  >
+                    <div className="flex items-start gap-4 flex-1 min-w-0">
+                      <img
+                        src={prod.imageUrl}
+                        alt={prod.shortTitle}
+                        referrerPolicy="no-referrer"
+                        className="w-20 h-20 rounded-xl object-cover border-2 border-[#1c1b1b] shrink-0"
+                      />
+                      <div className="flex-1 min-w-0 space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-[10px] font-extrabold text-[#674ba7] dark:text-[#d0bcff] uppercase">
+                            {prod.categoryLabel}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border border-[#1c1b1b] capitalize ${
+                              prodStatus === 'published'
+                                ? 'bg-emerald-200 text-emerald-950'
+                                : prodStatus === 'draft'
+                                ? 'bg-[#ffe081] text-[#231b00]'
+                                : 'bg-rose-200 text-rose-950'
+                            }`}
+                          >
+                            {prodStatus}
+                          </span>
+                          {prod.isTrending && (
+                            <span className="px-2 py-0.5 rounded-full bg-[#eaddff] text-[#22055d] border border-[#1c1b1b] text-[10px] font-bold">
+                              Trending
+                            </span>
+                          )}
+                          {prod.isNewArrival && (
+                            <span className="px-2 py-0.5 rounded-full bg-[#ffd9e3] text-[#3e0020] border border-[#1c1b1b] text-[10px] font-bold">
+                              New
+                            </span>
+                          )}
+                          {prod.isPreOrder && (
+                            <span className="px-2 py-0.5 rounded-full bg-sky-200 text-sky-950 border border-[#1c1b1b] text-[10px] font-bold">
+                              PO
+                            </span>
+                          )}
+                        </div>
+                        <h3 className="font-headline font-bold text-sm sm:text-base truncate">
+                          {prod.title || prod.shortTitle}
+                        </h3>
+                        <p className="text-xs text-[#494551] dark:text-[#cbc4d1] truncate">
+                          {prod.shortSubtitle || `Slug: ${prod.slug}`}
+                        </p>
+                        <div className="flex items-center gap-3 flex-wrap pt-0.5">
+                          <span className="text-xs sm:text-sm font-extrabold text-[#1c1b1b] dark:text-[#f5f3f7] tabular-nums">
+                            {formatIDR(prod.price)}
+                          </span>
+                          {prod.compareAtPrice && (
+                            <span className="text-[11px] line-through text-[#494551] dark:text-[#cbc4d1] tabular-nums">
+                              {formatIDR(prod.compareAtPrice)}
+                            </span>
+                          )}
+                          {prod.colorVariants && prod.colorVariants.length > 0 && (
+                            <span className="text-[11px] text-[#494551] dark:text-[#cbc4d1]">
+                              · {prod.colorVariants.length} varian
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap lg:flex-nowrap items-center justify-between lg:justify-end gap-2.5 pt-3 lg:pt-0 border-t lg:border-t-0 border-[#1c1b1b]/15 dark:border-[#484554] shrink-0">
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleStockAdjust(prod, -1)}
+                          className="w-7 h-7 rounded-lg bg-[#f0eded] dark:bg-[#353440] border border-[#1c1b1b] font-bold text-xs cursor-pointer"
+                        >
+                          -
+                        </button>
+                        <span className={`text-xs font-extrabold tabular-nums px-1.5 ${prod.stock < 15 ? 'text-[#9b3e64] dark:text-[#fe8eb7]' : ''}`}>
+                          Stok: {prod.stock}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleStockAdjust(prod, 1)}
+                          className="w-7 h-7 rounded-lg bg-[#eaddff] text-[#22055d] border border-[#1c1b1b] font-bold text-xs cursor-pointer"
+                        >
+                          +
+                        </button>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() => router.push(`/admin/products/${prod.id}/edit`)}
+                          className="px-2.5 py-1.5 rounded-lg bg-[#ffe081] text-[#231b00] border border-[#1c1b1b] text-[11px] font-bold cursor-pointer"
+                        >
+                          Edit
+                        </button>
+                        {prodStatus !== 'published' && (
+                          <button
+                            type="button"
+                            onClick={() => handleProductStatusChange(prod, 'published')}
+                            className="px-2.5 py-1.5 rounded-lg bg-emerald-200 text-emerald-950 border border-[#1c1b1b] text-[11px] font-bold cursor-pointer"
+                          >
+                            Publish
+                          </button>
+                        )}
+                        {prodStatus !== 'draft' && (
+                          <button
+                            type="button"
+                            onClick={() => handleProductStatusChange(prod, 'draft')}
+                            className="px-2.5 py-1.5 rounded-lg bg-[#f0eded] dark:bg-[#353440] text-[#1c1b1b] dark:text-[#f5f3f7] border border-[#1c1b1b] text-[11px] font-bold cursor-pointer"
+                          >
+                            {prodStatus === 'trash' ? 'Pulihkan ke Draft' : 'Jadikan Draft'}
+                          </button>
+                        )}
+                        {prodStatus !== 'trash' ? (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteProduct(prod, false)}
+                            className="px-2.5 py-1.5 rounded-lg bg-rose-100 text-rose-900 border border-[#1c1b1b] text-[11px] font-bold cursor-pointer"
+                          >
+                            Trash
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteProduct(prod, true)}
+                            className="px-2.5 py-1.5 rounded-lg bg-rose-500 text-white border border-[#1c1b1b] text-[11px] font-bold cursor-pointer"
+                          >
+                            Hapus Permanen
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div
+            className={`grid grid-cols-1 gap-4 ${
+              productViewMode === 'grid-2' ? 'md:grid-cols-2' : 'md:grid-cols-2 lg:grid-cols-3'
+            }`}
+          >
             {filteredProducts.map((prod) => {
               const prodStatus = prod.status || 'published';
               return (
