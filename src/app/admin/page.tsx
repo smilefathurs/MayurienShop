@@ -54,6 +54,20 @@ export default function AdminDashboardPage() {
   const [tab, setTab] = useState<AdminTab>('overview');
   const [isRefreshing, setIsRefreshing] = useState(false);
 
+  useEffect(() => {
+    const paramTab = new URLSearchParams(window.location.search).get('tab');
+    if (
+      paramTab === 'overview' ||
+      paramTab === 'orders' ||
+      paramTab === 'products' ||
+      paramTab === 'vouchers' ||
+      paramTab === 'customers' ||
+      paramTab === 'admins'
+    ) {
+      setTab(paramTab);
+    }
+  }, []);
+
   // Orders state
   const [orders, setOrders] = useState<OrderRecord[]>(userOrders);
   const [orderSearch, setOrderSearch] = useState('');

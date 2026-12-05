@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useShop } from '@/context/ShopContext';
 import { CATEGORIES, formatIDR, Product } from '@/data/products';
@@ -19,6 +19,7 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
   const { currentUser, setIsAuthModalOpen, showToast } = useShop();
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitActionRef = useRef<'back' | 'stay'>('back');
 
   const [title, setTitle] = useState(initialProduct?.title || '');
   const [shortTitle, setShortTitle] = useState(initialProduct?.shortTitle || '');
@@ -243,7 +244,11 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
             'Produk Diperbarui ✨',
             payload.shortTitle || initialProduct.shortTitle
           );
-          router.push('/admin');
+          if (submitActionRef.current === 'stay') {
+            router.refresh();
+          } else {
+            router.push('/admin?tab=products');
+          }
         } else {
           showToast(
             'Gagal Update Produk',
@@ -789,19 +794,49 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
               Produk Pre-Order (PO)
             </label>
 
-            <div className="pt-2">
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="neo-btn w-full py-3.5 rounded-2xl bg-[#674ba7] dark:bg-[#d0bcff] text-white dark:text-[#22055d] font-headline font-bold text-sm border-2 border-[#1c1b1b] neo-shadow flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-              >
-                <span className="material-symbols-outlined text-lg">save</span>
-                {isSubmitting
-                  ? 'Menyimpan...'
-                  : mode === 'create'
-                  ? 'Simpan & Terbitkan Produk'
-                  : 'Simpan Perubahan Produk'}
-              </button>
+            <div className="pt-2 space-y-2.5">
+              {mode === 'create' ? (
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  onClick={() => {
+                    submitActionRef.current = 'back';
+                  }}
+                  className="neo-btn w-full py-3.5 rounded-2xl bg-[#674ba7] dark:bg-[#d0bcff] text-white dark:text-[#22055d] font-headline font-bold text-sm border-2 border-[#1c1b1b] neo-shadow flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  <span className="material-symbols-outlined text-lg">save</span>
+                  {isSubmitting ? 'Menyimpan...' : 'Simpan & Terbitkan Produk'}
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    onClick={() => {
+                      submitActionRef.current = 'back';
+                    }}
+                    className="neo-btn w-full py-3.5 px-3 rounded-2xl bg-[#674ba7] dark:bg-[#d0bcff] text-white dark:text-[#22055d] font-headline font-bold text-xs sm:text-sm border-2 border-[#1c1b1b] neo-shadow flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  >
+                    <span className="material-symbols-outlined text-lg">save</span>
+                    {isSubmitting
+                      ? 'Menyimpan...'
+                      : 'Simpan & Kembali ke Daftar Produk'}
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    onClick={() => {
+                      submitActionRef.current = 'stay';
+                    }}
+                    className="neo-btn w-full py-3 px-3 rounded-2xl bg-[#f6f3f2] dark:bg-[#1b1a22] text-[#1c1b1b] dark:text-[#f5f3f7] hover:bg-[#eaddff] dark:hover:bg-[#32303d] font-headline font-bold text-xs sm:text-sm border-2 border-[#1c1b1b] dark:border-[#484554] neo-shadow-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  >
+                    <span className="material-symbols-outlined text-lg">edit_document</span>
+                    {isSubmitting
+                      ? 'Menyimpan...'
+                      : 'Simpan & Tetap di Halaman Edit'}
+                  </button>
+                </>
+              )}
             </div>
           </section>
         </div>
