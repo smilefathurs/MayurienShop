@@ -278,6 +278,22 @@ export default function AdminDashboardPage() {
     });
   }, [adminAccounts, adminSearch]);
 
+  const superAdminList = useMemo(
+    () =>
+      filteredAdmins.filter(
+        (a) => (a.tier || '').toLowerCase() === 'super admin'
+      ),
+    [filteredAdmins]
+  );
+
+  const storeAdminList = useMemo(
+    () =>
+      filteredAdmins.filter(
+        (a) => (a.tier || '').toLowerCase() !== 'super admin'
+      ),
+    [filteredAdmins]
+  );
+
   if (!currentUser) {
     return (
       <div className="max-w-xl mx-auto px-4 py-16 text-center space-y-4">
@@ -1642,10 +1658,10 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* TAB 6: ADMINS (Super Admin Only) */}
+      {/* TAB 6: ADMINS (Super Admin Only - Detailed List) */}
       {isSuperAdmin && tab === 'admins' && (
-        <div className="space-y-4">
-          <div className="p-4 rounded-2xl bg-white dark:bg-[#25242d] border-2 border-[#1c1b1b] dark:border-[#484554] neo-shadow-sm flex items-center justify-between gap-3">
+        <div className="space-y-6">
+          <div className="p-4 rounded-2xl bg-white dark:bg-[#25242d] border-2 border-[#1c1b1b] dark:border-[#484554] neo-shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="relative flex-1 max-w-md">
               <span className="material-symbols-outlined text-base absolute left-3 top-2.5 text-[#494551]">
                 search
@@ -1665,7 +1681,7 @@ export default function AdminDashboardPage() {
               <button
                 type="button"
                 onClick={() => openCreateAccountModal('admin')}
-                className="px-4 py-2 rounded-xl bg-[#a584ff] text-[#1c1b1b] border-2 border-[#1c1b1b] font-bold text-xs flex items-center gap-1.5 neo-shadow-sm cursor-pointer"
+                className="neo-btn px-4 py-2 rounded-xl bg-[#a584ff] text-[#1c1b1b] border-2 border-[#1c1b1b] font-bold text-xs flex items-center gap-1.5 neo-shadow-sm cursor-pointer"
               >
                 <span className="material-symbols-outlined text-base">add_moderator</span>
                 Tambah Admin
@@ -1673,15 +1689,158 @@ export default function AdminDashboardPage() {
             </div>
           </div>
 
-          {filteredAdmins.length === 0 ? (
-            <div className="p-8 rounded-2xl bg-white dark:bg-[#25242d] border-2 border-[#1c1b1b] text-center text-sm text-[#494551] dark:text-[#cbc4d1]">
-              Belum ada akun admin yang cocok.
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {filteredAdmins.map(renderAccountCard)}
-            </div>
-          )}
+          {[
+            {
+              key: 'super-admin',
+              title: 'Super Admin',
+              subtitle:
+                'Memiliki seluruh hak Admin Toko ditambah wewenang untuk menambah, mengubah, dan menghapus akun pengelola.',
+              icon: 'shield_person',
+              badgeClass: 'bg-[#674ba7] text-white',
+              items: superAdminList,
+              emptyText: 'Belum ada akun Super Admin yang cocok.',
+            },
+            {
+              key: 'admin-toko',
+              title: 'Admin Toko',
+              subtitle:
+                'Dapat mengelola produk, stok, pesanan, voucher, dan pelanggan tanpa akses pengelolaan akun admin.',
+              icon: 'manage_accounts',
+              badgeClass: 'bg-[#eaddff] text-[#22055d]',
+              items: storeAdminList,
+              emptyText: 'Belum ada akun Admin Toko yang cocok.',
+            },
+          ].map((section) => (
+            <section key={section.key} className="space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 px-1">
+                <div>
+                  <h2 className="font-headline font-bold text-base flex items-center gap-2">
+                    <span className="material-symbols-outlined text-[#674ba7] dark:text-[#d0bcff]">
+                      {section.icon}
+                    </span>
+                    <span>{section.title}</span>
+                    <span className="px-2 py-0.5 rounded-full bg-[#eaddff] text-[#22055d] border border-[#1c1b1b] text-[11px] font-extrabold tabular-nums">
+                      {section.items.length}
+                    </span>
+                  </h2>
+                  <p className="text-xs text-[#494551] dark:text-[#cbc4d1] mt-0.5">
+                    {section.subtitle}
+                  </p>
+                </div>
+              </div>
+
+              {section.items.length === 0 ? (
+                <div className="p-6 rounded-2xl bg-white dark:bg-[#25242d] border-2 border-[#1c1b1b] dark:border-[#484554] text-center text-xs text-[#494551] dark:text-[#cbc4d1]">
+                  {section.emptyText}
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {section.items.map((cust) => {
+                    const isSelf = cust.id === currentUser?.id;
+                    const joinedDate = cust.created_at
+                      ? new Date(cust.created_at).toLocaleDateString('id-ID', {
+                          day: '2-digit',
+                          month: 'short',
+                          year: 'numeric',
+                        })
+                      : null;
+
+                    return (
+                      <div
+                        key={cust.id}
+                        className="p-4 rounded-2xl bg-white dark:bg-[#25242d] border-2 border-[#1c1b1b] dark:border-[#484554] neo-shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                      >
+                        <div className="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
+                          <div className="w-11 h-11 rounded-xl bg-[#eaddff] dark:bg-[#4f348d] text-[#22055d] dark:text-[#eaddff] border-2 border-[#1c1b1b] flex items-center justify-center font-headline font-bold text-base shrink-0">
+                            {(cust.full_name || 'A').slice(0, 1).toUpperCase()}
+                          </div>
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <h3 className="font-headline font-bold text-sm truncate">
+                                {cust.full_name}
+                              </h3>
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold border border-[#1c1b1b] uppercase ${section.badgeClass}`}
+                              >
+                                {cust.tier || section.title}
+                              </span>
+                              {isSelf && (
+                                <span className="px-2 py-0.5 rounded-full bg-emerald-200 text-emerald-950 border border-[#1c1b1b] text-[10px] font-bold">
+                                  Akun Anda
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#494551] dark:text-[#cbc4d1]">
+                              <span className="flex items-center gap-1 truncate">
+                                <span className="material-symbols-outlined text-sm">mail</span>
+                                {cust.email}
+                              </span>
+                              {cust.phone && (
+                                <span className="flex items-center gap-1">
+                                  <span className="material-symbols-outlined text-sm">call</span>
+                                  {cust.phone}
+                                </span>
+                              )}
+                              {joinedDate && (
+                                <span className="flex items-center gap-1">
+                                  <span className="material-symbols-outlined text-sm">calendar_today</span>
+                                  Bergabung {joinedDate}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2 pt-3 lg:pt-0 border-t lg:border-t-0 border-[#1c1b1b]/15 dark:border-[#484554] shrink-0">
+                          <span className="px-2.5 py-1 rounded-full bg-[#ffe081] text-[#231b00] border border-[#1c1b1b] text-xs font-bold tabular-nums">
+                            ✨ {cust.points.toLocaleString('id-ID')} Poin
+                          </span>
+
+                          {isSelf ? (
+                            <span className="px-2.5 py-1 rounded-lg bg-[#f6f3f2] dark:bg-[#1b1a22] border border-[#1c1b1b]/20 text-[11px] font-bold text-[#494551] dark:text-[#cbc4d1]">
+                              {cust.tier}
+                            </span>
+                          ) : (
+                            <select
+                              value={cust.tier}
+                              onChange={(e) =>
+                                handleUpdateCustomer(cust, { tier: e.target.value })
+                              }
+                              aria-label={`Ubah tier ${cust.full_name}`}
+                              className="px-2.5 py-1 rounded-lg bg-[#f6f3f2] dark:bg-[#1b1a22] border border-[#1c1b1b] text-[11px] font-bold cursor-pointer"
+                            >
+                              <option value="Super Admin">Super Admin</option>
+                              <option value="Admin Toko">Admin Toko</option>
+                            </select>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleUpdateCustomer(cust, { points: cust.points + 100 })
+                            }
+                            className="px-2.5 py-1 rounded-lg bg-[#ffd9e3] text-[#3e0020] border border-[#1c1b1b] text-[11px] font-bold cursor-pointer"
+                          >
+                            +100 Poin
+                          </button>
+
+                          {!isSelf && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteAdmin(cust)}
+                              className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white border border-[#1c1b1b] text-[11px] font-bold cursor-pointer"
+                            >
+                              Hapus
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          ))}
         </div>
       )}
 
