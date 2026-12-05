@@ -49,11 +49,26 @@ export async function PUT(
     const updates: Record<string, any> = {};
     if (p.title !== undefined) updates.title = p.title;
     if (p.shortTitle !== undefined) updates.short_title = p.shortTitle;
+    if (p.categorySlug !== undefined) updates.category_slug = p.categorySlug;
+    if (p.categoryLabel !== undefined) updates.category_label = p.categoryLabel;
+    if (p.badgeText !== undefined) updates.badge_text = p.badgeText || null;
+    if (p.badgeStyle !== undefined) updates.badge_style = p.badgeStyle || null;
+    if (p.secondBadgeText !== undefined) updates.second_badge_text = p.secondBadgeText || null;
     if (p.price !== undefined) updates.price = p.price;
-    if (p.compareAtPrice !== undefined) updates.compare_at_price = p.compareAtPrice;
+    if (p.compareAtPrice !== undefined) updates.compare_at_price = p.compareAtPrice || null;
     if (p.stock !== undefined) updates.stock = p.stock;
-    if (p.stockNote !== undefined) updates.stock_note = p.stockNote;
+    if (p.stockNote !== undefined) updates.stock_note = p.stockNote || null;
+    if (p.shortSubtitle !== undefined) updates.short_subtitle = p.shortSubtitle;
     if (p.description !== undefined) updates.description = p.description;
+    if (p.highlights !== undefined) updates.highlights = p.highlights;
+    if (p.imageUrl !== undefined) updates.image_url = p.imageUrl;
+    if (p.gallery !== undefined) updates.gallery = p.gallery;
+    if (p.colorVariants !== undefined) updates.color_variants = p.colorVariants;
+    if (p.layoutVariants !== undefined) updates.layout_variants = p.layoutVariants;
+    if (p.specs !== undefined) updates.specs = p.specs;
+    if (p.isTrending !== undefined) updates.is_trending = Boolean(p.isTrending);
+    if (p.isNewArrival !== undefined) updates.is_new_arrival = Boolean(p.isNewArrival);
+    if (p.isPreOrder !== undefined) updates.is_pre_order = Boolean(p.isPreOrder);
 
     const { error } = await supabase
       .from('products')

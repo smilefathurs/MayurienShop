@@ -64,19 +64,6 @@ export default function AdminDashboardPage() {
   const [products, setProducts] = useState<Product[]>(PRODUCTS);
   const [productSearch, setProductSearch] = useState('');
   const [productCatFilter, setProductCatFilter] = useState('all');
-  const [productModalOpen, setProductModalOpen] = useState(false);
-  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
-  const [prodForm, setProdForm] = useState({
-    title: '',
-    shortTitle: '',
-    categorySlug: CATEGORIES[0].slug,
-    price: '50000',
-    compareAtPrice: '',
-    stock: '20',
-    badgeText: '',
-    imageUrl: '',
-    description: '',
-  });
 
   // Vouchers state
   const [vouchers, setVouchers] = useState<VoucherRow[]>([]);
@@ -270,75 +257,6 @@ export default function AdminDashboardPage() {
       showToast('Stok Diperbarui ✅', `${product.shortTitle}: ${nextStock} pcs`);
     } else {
       showToast('Gagal Update Stok', res.message || 'Coba lagi.', 'warning');
-    }
-  };
-
-  const openCreateProduct = () => {
-    setEditingProduct(null);
-    setProdForm({
-      title: '',
-      shortTitle: '',
-      categorySlug: CATEGORIES[0].slug,
-      price: '50000',
-      compareAtPrice: '',
-      stock: '20',
-      badgeText: 'Baru!',
-      imageUrl: CATEGORIES[0].imageUrl,
-      description: '',
-    });
-    setProductModalOpen(true);
-  };
-
-  const openEditProduct = (prod: Product) => {
-    setEditingProduct(prod);
-    setProdForm({
-      title: prod.title,
-      shortTitle: prod.shortTitle,
-      categorySlug: prod.categorySlug,
-      price: String(prod.price),
-      compareAtPrice: prod.compareAtPrice ? String(prod.compareAtPrice) : '',
-      stock: String(prod.stock),
-      badgeText: prod.badgeText || '',
-      imageUrl: prod.imageUrl,
-      description: prod.description,
-    });
-    setProductModalOpen(true);
-  };
-
-  const handleSaveProduct = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const cat = CATEGORIES.find((c) => c.slug === prodForm.categorySlug) || CATEGORIES[0];
-    const payload: Partial<Product> = {
-      title: prodForm.title.trim(),
-      shortTitle: prodForm.shortTitle.trim() || prodForm.title.trim(),
-      categorySlug: prodForm.categorySlug,
-      categoryLabel: cat.catalogLabel.toUpperCase(),
-      price: Number(prodForm.price) || 0,
-      compareAtPrice: prodForm.compareAtPrice ? Number(prodForm.compareAtPrice) : undefined,
-      stock: Number(prodForm.stock) || 0,
-      badgeText: prodForm.badgeText.trim() || undefined,
-      imageUrl: prodForm.imageUrl.trim() || cat.imageUrl,
-      description: prodForm.description.trim() || 'Produk stationery estetik pilihan MayurienShop.',
-    };
-
-    if (editingProduct) {
-      const res = await api.products.update(editingProduct.id, payload);
-      if (res.success) {
-        showToast('Produk Diperbarui ✨', payload.shortTitle || editingProduct.shortTitle);
-        setProductModalOpen(false);
-        fetchAllAdminData();
-      } else {
-        showToast('Gagal Update Produk', res.message || 'Cek kembali data.', 'warning');
-      }
-    } else {
-      const res = await api.products.create(payload);
-      if (res.success) {
-        showToast('Produk Ditambahkan 🎉', payload.shortTitle || 'Produk baru tersimpan.');
-        setProductModalOpen(false);
-        fetchAllAdminData();
-      } else {
-        showToast('Gagal Tambah Produk', res.message || 'Cek kembali data.', 'warning');
-      }
     }
   };
 
@@ -833,7 +751,7 @@ export default function AdminDashboardPage() {
 
             <button
               type="button"
-              onClick={openCreateProduct}
+              onClick={() => router.push('/admin/products/new')}
               className="neo-btn px-4 py-2.5 rounded-xl bg-[#674ba7] text-white font-headline font-bold text-xs border-2 border-[#1c1b1b] neo-shadow-sm flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
             >
               <span className="material-symbols-outlined text-base">add_circle</span>
@@ -898,7 +816,7 @@ export default function AdminDashboardPage() {
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={() => openEditProduct(prod)}
+                      onClick={() => router.push(`/admin/products/${prod.id}/edit`)}
                       className="px-2.5 py-1 rounded-lg bg-[#ffe081] text-[#231b00] border border-[#1c1b1b] text-[11px] font-bold cursor-pointer"
                     >
                       Edit
@@ -1191,127 +1109,6 @@ export default function AdminDashboardPage() {
               </div>
             </div>
           </div>
-        </div>
-      )}
-
-      {/* MODAL: CREATE / EDIT PRODUCT */}
-      {productModalOpen && (
-        <div
-          onClick={() => setProductModalOpen(false)}
-          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
-        >
-          <form
-            onSubmit={handleSaveProduct}
-            onClick={(e) => e.stopPropagation()}
-            className="max-w-lg w-full bg-white dark:bg-[#25242d] rounded-3xl border-2 border-[#1c1b1b] neo-shadow-lg p-6 space-y-3.5 relative my-8"
-          >
-            <button
-              type="button"
-              onClick={() => setProductModalOpen(false)}
-              className="absolute top-4 right-4 w-8 h-8 rounded-full bg-[#f6f3f2] dark:bg-[#1b1a22] border border-[#1c1b1b] flex items-center justify-center cursor-pointer"
-            >
-              <span className="material-symbols-outlined text-base">close</span>
-            </button>
-
-            <h2 className="font-headline text-xl font-bold">
-              {editingProduct ? 'Edit Produk' : 'Tambah Produk Baru'}
-            </h2>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-bold mb-1">Judul Lengkap Produk</label>
-                <input
-                  type="text"
-                  required
-                  value={prodForm.title}
-                  onChange={(e) => setProdForm((p) => ({ ...p, title: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] text-xs font-semibold"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold mb-1">Nama Singkat</label>
-                <input
-                  type="text"
-                  required
-                  value={prodForm.shortTitle}
-                  onChange={(e) => setProdForm((p) => ({ ...p, shortTitle: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] text-xs font-semibold"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold mb-1">Kategori</label>
-                <select
-                  value={prodForm.categorySlug}
-                  onChange={(e) => setProdForm((p) => ({ ...p, categorySlug: e.target.value }))}
-                  disabled={Boolean(editingProduct)}
-                  className="w-full px-3 py-2 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] text-xs font-bold disabled:opacity-60"
-                >
-                  {CATEGORIES.map((c) => (
-                    <option key={c.slug} value={c.slug}>
-                      {c.title}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-bold mb-1">Harga Jual (Rp)</label>
-                <input
-                  type="number"
-                  required
-                  min={1000}
-                  value={prodForm.price}
-                  onChange={(e) => setProdForm((p) => ({ ...p, price: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] text-xs font-bold tabular-nums"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold mb-1">Harga Coret (Opsional)</label>
-                <input
-                  type="number"
-                  min={0}
-                  value={prodForm.compareAtPrice}
-                  onChange={(e) => setProdForm((p) => ({ ...p, compareAtPrice: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] text-xs font-bold tabular-nums"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold mb-1">Stok</label>
-                <input
-                  type="number"
-                  required
-                  min={0}
-                  value={prodForm.stock}
-                  onChange={(e) => setProdForm((p) => ({ ...p, stock: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] text-xs font-bold tabular-nums"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold mb-1">URL Gambar</label>
-                <input
-                  type="url"
-                  value={prodForm.imageUrl}
-                  onChange={(e) => setProdForm((p) => ({ ...p, imageUrl: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] text-xs font-semibold"
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-bold mb-1">Deskripsi</label>
-                <textarea
-                  rows={3}
-                  value={prodForm.description}
-                  onChange={(e) => setProdForm((p) => ({ ...p, description: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] text-xs font-semibold"
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              className="neo-btn w-full py-2.5 rounded-xl bg-[#674ba7] text-white font-headline font-bold text-sm border-2 border-[#1c1b1b] neo-shadow-sm cursor-pointer"
-            >
-              {editingProduct ? 'Simpan Perubahan' : 'Tambahkan ke Katalog'}
-            </button>
-          </form>
         </div>
       )}
     </div>
