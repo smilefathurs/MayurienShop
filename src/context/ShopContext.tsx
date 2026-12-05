@@ -413,6 +413,14 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
         api.auth.getMe().then((meRes) => {
           if (meRes.success && meRes.orders) setUserOrders(meRes.orders);
         });
+        const isAdminUser =
+          res.user.role === 'admin' ||
+          res.user.role === 'super_admin' ||
+          res.user.tier?.toLowerCase() === 'super admin';
+        if (isAdminUser) {
+          setIsAuthModalOpen(false);
+          router.push('/admin');
+        }
         return true;
       } else {
         showToast('Gagal Masuk', res.message || 'Email atau password salah.', 'warning');

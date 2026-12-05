@@ -64,7 +64,11 @@ export default function AdminDashboardPage() {
     );
   }
 
-  if (currentUser.role !== 'admin') {
+  if (
+    currentUser.role !== 'admin' &&
+    currentUser.role !== 'super_admin' &&
+    currentUser.tier?.toLowerCase() !== 'super admin'
+  ) {
     return (
       <div className="max-w-xl mx-auto px-4 py-16 text-center space-y-4">
         <div className="p-8 rounded-3xl bg-white dark:bg-[#25242d] border-2 border-[#1c1b1b] neo-shadow space-y-4">

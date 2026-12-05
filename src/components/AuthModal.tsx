@@ -83,7 +83,7 @@ export const AuthModal: React.FC = () => {
               <div className="flex items-center justify-center gap-2 pt-1 flex-wrap">
                 <span
                   className={`px-2.5 py-0.5 rounded-full text-xs font-bold border border-[#1c1b1b] uppercase ${
-                    currentUser.role === 'admin'
+                    currentUser.role === 'admin' || currentUser.role === 'super_admin'
                       ? 'bg-[#674ba7] text-white'
                       : 'bg-[#eaddff] text-[#22055d]'
                   }`}
@@ -97,7 +97,9 @@ export const AuthModal: React.FC = () => {
                   ✨ {currentUser.points.toLocaleString('id-ID')} Poin
                 </span>
               </div>
-              {currentUser.role === 'admin' && (
+              {(currentUser.role === 'admin' ||
+                currentUser.role === 'super_admin' ||
+                currentUser.tier?.toLowerCase() === 'super admin') && (
                 <div className="pt-2">
                   <button
                     type="button"
@@ -120,7 +122,7 @@ export const AuthModal: React.FC = () => {
             <div className="space-y-3 pt-2">
               <h3 className="font-headline font-bold text-sm text-[#1c1b1b] dark:text-[#f5f3f7] flex items-center justify-between">
                 <span>
-                  {currentUser.role === 'admin'
+                  {currentUser.role === 'admin' || currentUser.role === 'super_admin'
                     ? 'Pesanan Masuk Toko'
                     : 'Riwayat Pesanan Terakhir'}
                 </span>
