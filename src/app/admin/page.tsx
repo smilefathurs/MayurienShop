@@ -1246,7 +1246,7 @@ export default function AdminDashboardPage() {
               <button
                 type="button"
                 onClick={() => openCreateAccountModal('customer')}
-                className="px-4 py-2 rounded-xl bg-primary text-[#1c1b1b] border-2 border-[#1c1b1b] font-bold text-xs flex items-center gap-1.5 neo-shadow-sm cursor-pointer"
+                className="neo-btn px-4 py-2 rounded-xl bg-[#674ba7] text-white border-2 border-[#1c1b1b] font-bold text-xs flex items-center gap-1.5 neo-shadow-sm cursor-pointer"
               >
                 <span className="material-symbols-outlined text-base">person_add</span>
                 Tambah Pelanggan
@@ -1408,7 +1408,7 @@ export default function AdminDashboardPage() {
           >
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-primary">
+                <span className="material-symbols-outlined text-[#674ba7] dark:text-[#a584ff]">
                   {accountModalRole === 'admin' ? 'add_moderator' : 'person_add'}
                 </span>
                 <h2 className="font-headline font-extrabold text-lg">
@@ -1534,7 +1534,7 @@ export default function AdminDashboardPage() {
                 <button
                   type="submit"
                   disabled={isCreatingAccount}
-                  className="px-4 py-2 rounded-xl bg-primary text-[#1c1b1b] border-2 border-[#1c1b1b] font-bold neo-shadow-sm disabled:opacity-50 cursor-pointer"
+                  className="neo-btn px-4 py-2 rounded-xl bg-[#674ba7] text-white border-2 border-[#1c1b1b] font-bold neo-shadow-sm disabled:opacity-50 cursor-pointer"
                 >
                   {isCreatingAccount
                     ? 'Menyimpan...'
