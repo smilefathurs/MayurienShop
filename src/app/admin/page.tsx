@@ -726,7 +726,7 @@ export default function AdminDashboardPage() {
               <div className="flex items-center justify-between">
                 <h2 className="font-headline font-bold text-base flex items-center gap-2">
                   <span className="material-symbols-outlined text-amber-600">warning</span>
-                  Peringatan Stok Menipis
+                  Peringatan Stok Menipis ({analytics.lowStockProducts.length})
                 </h2>
                 <button
                   type="button"
