@@ -1,26 +1,44 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/db';
-import { ensureSeeded } from '@/lib/seed';
+import { createServerSupabaseClient } from '@/lib/supabase/server';
 
 export async function GET() {
   try {
-    ensureSeeded();
-    const rows = db.prepare(`
-      SELECT 
-        c.slug,
-        c.title,
-        c.catalog_label as catalogLabel,
-        c.subtitle,
-        c.image_url as imageUrl,
-        c.accent_bg as accentBg,
-        c.hover_text as hoverText,
-        COUNT(p.id) as count
-      FROM categories c
-      LEFT JOIN products p ON c.slug = p.category_slug
-      GROUP BY c.slug
-    `).all() as any[];
+    const supabase = await createServerSupabaseClient();
 
-    const totalProducts = db.prepare('SELECT COUNT(*) as total FROM products').get() as { total: number };
+    const [{ data: categories, error: catErr }, { data: products, error: prodErr }] =
+      await Promise.all([
+        supabase.from('categories').select('*'),
+        supabase.from('products').select('category_slug'),
+      ]);
+
+    if (catErr || prodErr) {
+      return NextResponse.json(
+        { success: false, message: catErr?.message || prodErr?.message || 'Gagal memuat kategori.' },
+        { status: 500 }
+      );
+    }
+
+    const counts: Record<string, number> = {};
+    for (const p of products || []) {
+      counts[p.category_slug] = (counts[p.category_slug] || 0) + 1;
+    }
+
+    const totalProducts = (products || []).length;
+
+    const mappedCategories = (categories || []).map((c: any) => {
+      const count = counts[c.slug] || 0;
+      return {
+        slug: c.slug,
+        title: c.title,
+        catalogLabel: c.catalog_label,
+        subtitle: c.subtitle,
+        imageUrl: c.image_url,
+        accentBg: c.accent_bg,
+        hoverText: c.hover_text,
+        count,
+        countLabel: `${count} Item Pilihan`,
+      };
+    });
 
     const categoriesWithAll = [
       {
@@ -28,16 +46,13 @@ export async function GET() {
         title: 'Semua Kategori',
         catalogLabel: 'Semua Kategori',
         subtitle: 'Koleksi lengkap MayurienShop',
-        countLabel: `${totalProducts.total} Item Pilihan`,
-        count: totalProducts.total,
-        imageUrl: rows[0]?.imageUrl || '',
+        countLabel: `${totalProducts} Item Pilihan`,
+        count: totalProducts,
+        imageUrl: mappedCategories[0]?.imageUrl || '',
         accentBg: 'bg-[#eaddff] dark:bg-[#4f348d]',
         hoverText: 'group-hover:bg-[#674ba7] group-hover:text-white',
       },
-      ...rows.map((r) => ({
-        ...r,
-        countLabel: `${r.count} Item Pilihan`,
-      })),
+      ...mappedCategories,
     ];
 
     return NextResponse.json({

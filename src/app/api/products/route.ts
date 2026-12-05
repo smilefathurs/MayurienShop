@@ -1,12 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
-import { ensureSeeded } from '@/lib/seed';
-import { getAuthUser } from '@/lib/auth';
+import { createServerSupabaseClient, getAuthenticatedProfile } from '@/lib/supabase/server';
 import { formatProductRow } from '@/lib/products';
 
 export async function GET(req: NextRequest) {
   try {
-    ensureSeeded();
+    const supabase = await createServerSupabaseClient(req);
     const sp = req.nextUrl.searchParams;
     const category = sp.get('category');
     const q = sp.get('q');
@@ -20,66 +18,61 @@ export async function GET(req: NextRequest) {
 
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
     const limitNum = Math.max(1, Math.min(50, parseInt(limit, 10) || 8));
-    const offset = (pageNum - 1) * limitNum;
+    const from = (pageNum - 1) * limitNum;
+    const to = from + limitNum - 1;
 
-    const conditions: string[] = [];
-    const params: any[] = [];
+    let query = supabase.from('products').select('*', { count: 'exact' });
 
     if (category && category !== 'all') {
-      conditions.push('category_slug = ?');
-      params.push(category);
+      query = query.eq('category_slug', category);
     }
 
     if (q && q.trim()) {
-      const searchTerm = `%${q.trim().toLowerCase()}%`;
-      conditions.push('(LOWER(title) LIKE ? OR LOWER(short_title) LIKE ? OR LOWER(description) LIKE ?)');
-      params.push(searchTerm, searchTerm, searchTerm);
+      const term = q.trim();
+      query = query.or(`title.ilike.%${term}%,short_title.ilike.%${term}%,description.ilike.%${term}%`);
     }
 
     if (minPrice) {
       const minVal = parseInt(minPrice, 10);
-      if (!isNaN(minVal)) {
-        conditions.push('price >= ?');
-        params.push(minVal);
-      }
+      if (!isNaN(minVal)) query = query.gte('price', minVal);
     }
 
     if (maxPrice) {
       const maxVal = parseInt(maxPrice, 10);
-      if (!isNaN(maxVal)) {
-        conditions.push('price <= ?');
-        params.push(maxVal);
-      }
+      if (!isNaN(maxVal)) query = query.lte('price', maxVal);
     }
 
     if (readyStockOnly === 'true' || readyStockOnly === '1') {
-      conditions.push('stock > 0');
+      query = query.gt('stock', 0);
     }
 
     if (highRating === 'true' || highRating === '1') {
-      conditions.push('rating >= 4.8');
+      query = query.gte('rating', 4.8);
     }
 
-    let orderBy = 'created_at DESC';
-    if (sort === 'price-asc') orderBy = 'price ASC';
-    else if (sort === 'price-desc') orderBy = 'price DESC';
-    else if (sort === 'newest') orderBy = 'is_new_arrival DESC, created_at DESC';
-    else if (sort === 'popular') orderBy = 'sold_count DESC, rating DESC';
+    if (sort === 'price-asc') {
+      query = query.order('price', { ascending: true });
+    } else if (sort === 'price-desc') {
+      query = query.order('price', { ascending: false });
+    } else if (sort === 'newest') {
+      query = query.order('is_new_arrival', { ascending: false }).order('created_at', { ascending: false });
+    } else if (sort === 'popular') {
+      query = query.order('sold_count', { ascending: false }).order('rating', { ascending: false });
+    } else {
+      query = query.order('created_at', { ascending: false });
+    }
 
-    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const { data: rows, count, error } = await query.range(from, to);
 
-    const countSql = `SELECT COUNT(*) as total FROM products ${whereClause}`;
-    const totalRow = db.prepare(countSql).get(...params) as { total: number };
-    const total = totalRow.total;
+    if (error) {
+      return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+    }
 
-    const dataSql = `SELECT * FROM products ${whereClause} ORDER BY ${orderBy} LIMIT ? OFFSET ?`;
-    const rows = db.prepare(dataSql).all(...params, limitNum, offset) as any[];
-
-    const products = rows.map(formatProductRow);
+    const total = count ?? 0;
 
     return NextResponse.json({
       success: true,
-      products,
+      products: (rows || []).map(formatProductRow),
       pagination: {
         total,
         page: pageNum,
@@ -95,53 +88,51 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    ensureSeeded();
-    const user = getAuthUser(req);
-    if (!user || user.role !== 'admin') {
-      return NextResponse.json({ success: false, message: 'Akses ditolak. Tindakan ini memerlukan hak Admin.' }, { status: 403 });
+    const { supabase, user, profile } = await getAuthenticatedProfile(req);
+    if (!user || profile?.role !== 'admin') {
+      return NextResponse.json(
+        { success: false, message: 'Akses ditolak. Tindakan ini memerlukan hak Admin.' },
+        { status: 403 }
+      );
     }
 
     const p = await req.json();
     const id = p.id || `prod-${Date.now()}`;
     const slug = p.slug || p.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
 
-    db.prepare(`
-      INSERT INTO products (
-        id, slug, title, short_title, category_slug, category_label,
-        badge_text, badge_style, second_badge_text, price, compare_at_price,
-        rating, review_count, sold_count, stock, stock_note, short_subtitle,
-        description, highlights, image_url, gallery, color_variants, layout_variants,
-        specs, is_trending, is_new_arrival, is_pre_order
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
+    const { error } = await supabase.from('products').insert({
       id,
       slug,
-      p.title,
-      p.shortTitle || p.title,
-      p.categorySlug,
-      p.categoryLabel || 'STATIONERY',
-      p.badgeText || null,
-      p.badgeStyle || null,
-      p.secondBadgeText || null,
-      p.price,
-      p.compareAtPrice || null,
-      p.rating || 5.0,
-      p.reviewCount || 0,
-      p.soldCount || 0,
-      p.stock || 10,
-      p.stockNote || null,
-      p.shortSubtitle || '',
-      p.description || '',
-      JSON.stringify(p.highlights || []),
-      p.imageUrl || '',
-      JSON.stringify(p.gallery || []),
-      JSON.stringify(p.colorVariants || [{ id: 'std', label: 'Standard' }]),
-      p.layoutVariants ? JSON.stringify(p.layoutVariants) : null,
-      JSON.stringify(p.specs || []),
-      p.isTrending ? 1 : 0,
-      p.isNewArrival ? 1 : 0,
-      p.isPreOrder ? 1 : 0
-    );
+      title: p.title,
+      short_title: p.shortTitle || p.title,
+      category_slug: p.categorySlug,
+      category_label: p.categoryLabel || 'STATIONERY',
+      badge_text: p.badgeText || null,
+      badge_style: p.badgeStyle || null,
+      second_badge_text: p.secondBadgeText || null,
+      price: p.price,
+      compare_at_price: p.compareAtPrice || null,
+      rating: p.rating || 5.0,
+      review_count: p.reviewCount || 0,
+      sold_count: p.soldCount || 0,
+      stock: p.stock ?? 10,
+      stock_note: p.stockNote || null,
+      short_subtitle: p.shortSubtitle || '',
+      description: p.description || '',
+      highlights: p.highlights || [],
+      image_url: p.imageUrl || '',
+      gallery: p.gallery || [],
+      color_variants: p.colorVariants || [{ id: 'std', label: 'Standard' }],
+      layout_variants: p.layoutVariants || null,
+      specs: p.specs || [],
+      is_trending: Boolean(p.isTrending),
+      is_new_arrival: Boolean(p.isNewArrival),
+      is_pre_order: Boolean(p.isPreOrder),
+    });
+
+    if (error) {
+      return NextResponse.json({ success: false, message: error.message }, { status: 400 });
+    }
 
     return NextResponse.json(
       {

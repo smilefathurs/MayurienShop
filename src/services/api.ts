@@ -49,6 +49,14 @@ export const api = {
       });
       return res.json();
     },
+
+    async logout() {
+      const res = await fetch(`${API_BASE}/auth/logout`, {
+        method: 'POST',
+        headers: { ...getAuthHeader() },
+      });
+      return res.json();
+    },
   },
 
   products: {
@@ -144,7 +152,21 @@ export const api = {
     },
 
     async getById(orderId: string): Promise<{ success: boolean; order?: OrderRecord; message?: string }> {
-      const res = await fetch(`${API_BASE}/orders/${orderId}`);
+      const res = await fetch(`${API_BASE}/orders/${orderId}`, {
+        headers: { ...getAuthHeader() },
+      });
+      return res.json();
+    },
+
+    async updateStatus(orderId: string, status: string): Promise<{ success: boolean; message?: string }> {
+      const res = await fetch(`${API_BASE}/orders/${encodeURIComponent(orderId)}/status`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeader(),
+        },
+        body: JSON.stringify({ status }),
+      });
       return res.json();
     },
   },

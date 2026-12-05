@@ -1,10 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
-import { ensureSeeded } from '@/lib/seed';
+import { createServerSupabaseClient } from '@/lib/supabase/server';
 
 export async function POST(req: NextRequest) {
   try {
-    ensureSeeded();
     const body = await req.json();
     const { code, subtotal = 0 } = body;
 
@@ -13,9 +11,16 @@ export async function POST(req: NextRequest) {
     }
 
     const cleanCode = code.trim().toUpperCase();
-    const voucher = db.prepare('SELECT * FROM vouchers WHERE code = ? AND is_active = 1').get(cleanCode) as any;
+    const supabase = await createServerSupabaseClient(req);
 
-    if (!voucher) {
+    const { data: voucher, error } = await supabase
+      .from('vouchers')
+      .select('*')
+      .eq('code', cleanCode)
+      .eq('is_active', true)
+      .single();
+
+    if (error || !voucher) {
       return NextResponse.json(
         {
           success: false,
@@ -25,11 +30,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (voucher.expires_at && new Date(voucher.expires_at) < new Date()) {
+      return NextResponse.json(
+        { success: false, message: 'Kode voucher sudah kedaluwarsa.' },
+        { status: 400 }
+      );
+    }
+
     if (voucher.min_spend > 0 && subtotal < voucher.min_spend) {
       return NextResponse.json(
         {
           success: false,
-          message: `Minimal belanja untuk voucher ini adalah Rp ${voucher.min_spend.toLocaleString('id-ID')}.`,
+          message: `Minimal belanja untuk voucher ini adalah Rp ${Number(voucher.min_spend).toLocaleString('id-ID')}.`,
         },
         { status: 400 }
       );

@@ -1,10 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
 import { z } from 'zod';
-import { db } from '@/lib/db';
-import { ensureSeeded } from '@/lib/seed';
-import { JWT_SECRET } from '@/lib/auth';
+import { createServerSupabaseClient } from '@/lib/supabase/server';
 
 const registerSchema = z.object({
   fullName: z.string().min(2, 'Nama minimal 2 karakter'),
@@ -15,48 +11,56 @@ const registerSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
-    ensureSeeded();
     const body = await req.json();
     const parsed = registerSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ success: false, errors: parsed.error.issues }, { status: 400 });
-    }
-
-    const { fullName, email, password, phone } = parsed.data;
-
-    const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(email.toLowerCase());
-    if (existing) {
       return NextResponse.json(
-        { success: false, message: 'Email sudah terdaftar. Silakan gunakan email lain atau login.' },
+        { success: false, message: parsed.error.issues[0]?.message || 'Input tidak valid', errors: parsed.error.issues },
         { status: 400 }
       );
     }
 
-    const id = `usr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    const passwordHash = bcrypt.hashSync(password, 10);
+    const { fullName, email, password, phone } = parsed.data;
+    const supabase = await createServerSupabaseClient(req);
 
-    db.prepare(`
-      INSERT INTO users (id, email, password_hash, full_name, phone, role, points, tier)
-      VALUES (?, ?, ?, ?, ?, 'customer', 100, 'Member Reguler')
-    `).run(id, email.toLowerCase(), passwordHash, fullName, phone || null);
+    const { data, error } = await supabase.auth.signUp({
+      email: email.trim().toLowerCase(),
+      password,
+      options: {
+        data: {
+          full_name: fullName,
+          phone: phone || null,
+        },
+      },
+    });
 
-    const userPayload = {
-      id,
-      email: email.toLowerCase(),
-      fullName,
-      role: 'customer',
-    };
+    if (error) {
+      return NextResponse.json(
+        { success: false, message: error.message || 'Gagal mendaftarkan akun.' },
+        { status: 400 }
+      );
+    }
 
-    const token = jwt.sign(userPayload, JWT_SECRET, { expiresIn: '7d' });
+    if (!data.user) {
+      return NextResponse.json(
+        { success: false, message: 'Gagal membuat akun di Supabase.' },
+        { status: 400 }
+      );
+    }
+
+    const needsEmailConfirmation = !data.session;
 
     return NextResponse.json(
       {
         success: true,
-        message: 'Pendaftaran akun berhasil! Selamat datang di MayurienShop ✨',
-        token,
+        needsEmailConfirmation,
+        message: needsEmailConfirmation
+          ? 'Pendaftaran berhasil! Silakan cek email untuk verifikasi akun sebelum login.'
+          : 'Pendaftaran akun berhasil! Selamat datang di MayurienShop ✨',
+        token: data.session?.access_token || '',
         user: {
-          id,
-          email: email.toLowerCase(),
+          id: data.user.id,
+          email: data.user.email || email.toLowerCase(),
           fullName,
           phone: phone || '',
           role: 'customer',
@@ -67,7 +71,10 @@ export async function POST(req: NextRequest) {
       { status: 201 }
     );
   } catch (error) {
-    console.error('Register error:', error);
-    return NextResponse.json({ success: false, message: 'Terjadi kesalahan server saat mendaftar.' }, { status: 500 });
+    console.error('Supabase register error:', error);
+    return NextResponse.json(
+      { success: false, message: 'Terjadi kesalahan server saat mendaftar.' },
+      { status: 500 }
+    );
   }
 }

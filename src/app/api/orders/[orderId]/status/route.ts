@@ -1,17 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
-import { ensureSeeded } from '@/lib/seed';
-import { getAuthUser } from '@/lib/auth';
+import { getAuthenticatedProfile } from '@/lib/supabase/server';
 
 export async function PATCH(
   req: NextRequest,
   context: { params: Promise<{ orderId: string }> }
 ) {
   try {
-    ensureSeeded();
-    const user = getAuthUser(req);
-    if (!user || user.role !== 'admin') {
-      return NextResponse.json({ success: false, message: 'Akses ditolak. Tindakan ini memerlukan hak Admin.' }, { status: 403 });
+    const { supabase, user, profile } = await getAuthenticatedProfile(req);
+    if (!user || profile?.role !== 'admin') {
+      return NextResponse.json(
+        { success: false, message: 'Akses ditolak. Tindakan ini memerlukan hak Admin.' },
+        { status: 403 }
+      );
     }
 
     const { orderId } = await context.params;
@@ -22,7 +22,14 @@ export async function PATCH(
       return NextResponse.json({ success: false, message: 'Status tidak valid.' }, { status: 400 });
     }
 
-    db.prepare('UPDATE orders SET status = ? WHERE order_id = ? OR id = ?').run(status, orderId, orderId);
+    const { error } = await supabase
+      .from('orders')
+      .update({ status })
+      .or(`order_id.eq.${orderId},id.eq.${orderId}`);
+
+    if (error) {
+      return NextResponse.json({ success: false, message: error.message }, { status: 400 });
+    }
 
     return NextResponse.json({ success: true, message: `Status pesanan berhasil diubah menjadi "${status}".` });
   } catch (error) {

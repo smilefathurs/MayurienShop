@@ -1,10 +1,12 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useShop } from '../context/ShopContext';
 import { formatIDR } from '../data/products';
 
 export const AuthModal: React.FC = () => {
+  const router = useRouter();
   const {
     isAuthModalOpen,
     setIsAuthModalOpen,
@@ -87,7 +89,16 @@ export const AuthModal: React.FC = () => {
               <p className="text-xs text-[#494551] dark:text-[#cbc4d1]">
                 {currentUser.email}
               </p>
-              <div className="flex items-center justify-center gap-2 pt-1">
+              <div className="flex items-center justify-center gap-2 pt-1 flex-wrap">
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-xs font-bold border border-[#1c1b1b] uppercase ${
+                    currentUser.role === 'admin'
+                      ? 'bg-[#674ba7] text-white'
+                      : 'bg-[#eaddff] text-[#22055d]'
+                  }`}
+                >
+                  Role: {currentUser.role}
+                </span>
                 <span className="px-2.5 py-0.5 rounded-full bg-[#ffd9e3] text-[#3e0020] text-xs font-bold border border-[#1c1b1b]">
                   {currentUser.tier}
                 </span>
@@ -95,12 +106,33 @@ export const AuthModal: React.FC = () => {
                   ✨ {currentUser.points.toLocaleString('id-ID')} Poin
                 </span>
               </div>
+              {currentUser.role === 'admin' && (
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsAuthModalOpen(false);
+                      router.push('/admin');
+                    }}
+                    className="neo-btn w-full py-2.5 rounded-xl bg-[#674ba7] text-white font-headline font-bold text-xs border-2 border-[#1c1b1b] neo-shadow-sm flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <span className="material-symbols-outlined text-base">
+                      admin_panel_settings
+                    </span>
+                    Buka Admin Dashboard
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Riwayat Pesanan */}
             <div className="space-y-3 pt-2">
               <h3 className="font-headline font-bold text-sm text-[#1c1b1b] dark:text-[#f5f3f7] flex items-center justify-between">
-                <span>Riwayat Pesanan Terakhir</span>
+                <span>
+                  {currentUser.role === 'admin'
+                    ? 'Pesanan Masuk Toko'
+                    : 'Riwayat Pesanan Terakhir'}
+                </span>
                 <span className="text-xs text-[#674ba7] dark:text-[#d0bcff]">
                   ({userOrders.length} Pesanan)
                 </span>
@@ -117,8 +149,8 @@ export const AuthModal: React.FC = () => {
                         <strong className="font-headline font-bold text-[#674ba7] dark:text-[#d0bcff]">
                           {ord.orderId}
                         </strong>
-                        <span className="px-2 py-0.5 rounded-full bg-[#eaddff] text-[#22055d] text-[10px] font-bold">
-                          Lunas ✨
+                        <span className="px-2 py-0.5 rounded-full bg-[#eaddff] text-[#22055d] text-[10px] font-bold uppercase">
+                          {ord.status || 'paid'}
                         </span>
                       </div>
                       <p className="text-[11px] text-[#494551] dark:text-[#cbc4d1]">

@@ -1,3 +1,15 @@
+function parseJsonField<T>(val: unknown, fallback: T): T {
+  if (val == null) return fallback;
+  if (typeof val === 'string') {
+    try {
+      return JSON.parse(val) as T;
+    } catch {
+      return fallback;
+    }
+  }
+  return val as T;
+}
+
 export function formatProductRow(row: any) {
   if (!row) return null;
   return {
@@ -10,21 +22,21 @@ export function formatProductRow(row: any) {
     badgeText: row.badge_text || undefined,
     badgeStyle: row.badge_style || undefined,
     secondBadgeText: row.second_badge_text || undefined,
-    price: row.price,
-    compareAtPrice: row.compare_at_price || undefined,
-    rating: row.rating,
-    reviewCount: row.review_count,
-    soldCount: row.sold_count,
-    stock: row.stock,
+    price: Number(row.price),
+    compareAtPrice: row.compare_at_price != null ? Number(row.compare_at_price) : undefined,
+    rating: Number(row.rating),
+    reviewCount: Number(row.review_count),
+    soldCount: Number(row.sold_count),
+    stock: Number(row.stock),
     stockNote: row.stock_note || undefined,
-    shortSubtitle: row.short_subtitle,
+    shortSubtitle: row.short_subtitle || '',
     description: row.description,
-    highlights: JSON.parse(row.highlights || '[]'),
+    highlights: parseJsonField<string[]>(row.highlights, []),
     imageUrl: row.image_url,
-    gallery: JSON.parse(row.gallery || '[]'),
-    colorVariants: JSON.parse(row.color_variants || '[]'),
-    layoutVariants: row.layout_variants ? JSON.parse(row.layout_variants) : undefined,
-    specs: JSON.parse(row.specs || '[]'),
+    gallery: parseJsonField<{ url: string; alt: string }[]>(row.gallery, []),
+    colorVariants: parseJsonField<{ id: string; label: string; colorHex?: string }[]>(row.color_variants, []),
+    layoutVariants: row.layout_variants ? parseJsonField<string[]>(row.layout_variants, []) : undefined,
+    specs: parseJsonField<{ label: string; value: string }[]>(row.specs, []),
     isTrending: Boolean(row.is_trending),
     isNewArrival: Boolean(row.is_new_arrival),
     isPreOrder: Boolean(row.is_pre_order),

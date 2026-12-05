@@ -62,6 +62,7 @@ export interface OrderRecord {
   shippingCost: number;
   serviceFee: number;
   grandTotal: number;
+  status?: string;
 }
 
 interface ToastMessage {
@@ -123,6 +124,7 @@ interface ShopContextValue {
   login: (email: string, pass: string) => Promise<boolean>;
   register: (fullName: string, email: string, pass: string, phone?: string) => Promise<boolean>;
   logout: () => void;
+  updateOrderStatus: (orderId: string, status: string) => Promise<boolean>;
 }
 
 const DEFAULT_CART: CartItem[] = [
@@ -444,11 +446,30 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = () => {
+    api.auth.logout().catch(() => {});
     localStorage.removeItem('mayurien_token');
     setCurrentUser(null);
     setUserOrders([]);
     setIsAuthModalOpen(false);
     showToast('Berhasil Keluar', 'Sampai jumpa kembali di MayurienShop! 🌸', 'info');
+  };
+
+  const updateOrderStatus = async (orderId: string, status: string): Promise<boolean> => {
+    try {
+      const res = await api.orders.updateStatus(orderId, status);
+      if (res.success) {
+        setUserOrders((prev) =>
+          prev.map((o) => (o.orderId === orderId ? { ...o, status } : o))
+        );
+        showToast('Status Diperbarui ✅', res.message || `Order ${orderId} -> ${status}`, 'success');
+        return true;
+      }
+      showToast('Gagal Memperbarui', res.message || 'Tidak memiliki izin.', 'warning');
+      return false;
+    } catch {
+      showToast('Koneksi Gagal', 'Gagal menghubungi server.', 'warning');
+      return false;
+    }
   };
 
   const showToast = (
@@ -792,6 +813,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
         login,
         register,
         logout,
+        updateOrderStatus,
       }}
     >
       {children}
