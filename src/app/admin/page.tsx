@@ -81,6 +81,9 @@ export default function AdminDashboardPage() {
   const [productStatusFilter, setProductStatusFilter] = useState<'published' | 'draft' | 'trash' | 'all'>('published');
   const [lowStockOnly, setLowStockOnly] = useState(false);
   const [productViewMode, setProductViewMode] = useState<'grid-3' | 'grid-2' | 'list'>('grid-3');
+  const [productPricePreset, setProductPricePreset] = useState<string>('all');
+  const [productMinPrice, setProductMinPrice] = useState<string>('');
+  const [productMaxPrice, setProductMaxPrice] = useState<string>('');
 
   // Vouchers state
   const [vouchers, setVouchers] = useState<VoucherRow[]>([]);
@@ -199,11 +202,16 @@ export default function AdminDashboardPage() {
   }, [products]);
 
   const filteredProducts = useMemo(() => {
+    const minPrice = productMinPrice.trim() !== '' ? Number(productMinPrice) : null;
+    const maxPrice = productMaxPrice.trim() !== '' ? Number(productMaxPrice) : null;
+
     return products.filter((p) => {
       const st = p.status || 'published';
       if (productStatusFilter !== 'all' && st !== productStatusFilter) return false;
       if (lowStockOnly && p.stock >= 15) return false;
       if (productCatFilter !== 'all' && p.categorySlug !== productCatFilter) return false;
+      if (minPrice !== null && !Number.isNaN(minPrice) && p.price < minPrice) return false;
+      if (maxPrice !== null && !Number.isNaN(maxPrice) && p.price > maxPrice) return false;
       if (productSearch.trim()) {
         const q = productSearch.toLowerCase();
         if (
@@ -215,7 +223,7 @@ export default function AdminDashboardPage() {
       }
       return true;
     });
-  }, [products, productSearch, productCatFilter, productStatusFilter, lowStockOnly]);
+  }, [products, productSearch, productCatFilter, productStatusFilter, lowStockOnly, productMinPrice, productMaxPrice]);
 
   const customerAccounts = useMemo(
     () => customers.filter((c) => c.role !== 'admin'),
@@ -922,42 +930,132 @@ export default function AdminDashboardPage() {
       {/* TAB 3: PRODUCTS & STOCK */}
       {tab === 'products' && (
         <div className="space-y-4">
-          <div className="p-4 rounded-2xl bg-white dark:bg-[#25242d] border-2 border-[#1c1b1b] dark:border-[#484554] neo-shadow-sm flex flex-col sm:flex-row gap-3 sm:items-center justify-between">
-            <div className="flex flex-col sm:flex-row gap-2.5 flex-1">
-              <div className="relative flex-1 max-w-xs">
-                <span className="material-symbols-outlined text-base absolute left-3 top-2.5 text-[#494551]">
-                  search
-                </span>
-                <input
-                  type="search"
-                  value={productSearch}
-                  onChange={(e) => setProductSearch(e.target.value)}
-                  placeholder="Cari nama produk..."
-                  className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] text-xs font-semibold"
-                />
+          <div className="p-4 rounded-2xl bg-white dark:bg-[#25242d] border-2 border-[#1c1b1b] dark:border-[#484554] neo-shadow-sm space-y-3">
+            <div className="flex flex-col sm:flex-row gap-3 sm:items-center justify-between">
+              <div className="flex flex-col sm:flex-row gap-2.5 flex-1 flex-wrap">
+                <div className="relative flex-1 min-w-[200px] max-w-xs">
+                  <span className="material-symbols-outlined text-base absolute left-3 top-2.5 text-[#494551]">
+                    search
+                  </span>
+                  <input
+                    type="search"
+                    value={productSearch}
+                    onChange={(e) => setProductSearch(e.target.value)}
+                    placeholder="Cari nama produk..."
+                    className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] text-xs font-semibold"
+                  />
+                </div>
+                <select
+                  value={productCatFilter}
+                  onChange={(e) => setProductCatFilter(e.target.value)}
+                  aria-label="Filter kategori produk"
+                  className="px-3 py-2 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] text-xs font-bold cursor-pointer"
+                >
+                  <option value="all">Semua Kategori</option>
+                  {CATEGORIES.map((c) => (
+                    <option key={c.slug} value={c.slug}>
+                      {c.title}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={productPricePreset}
+                  aria-label="Filter rentang harga produk"
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setProductPricePreset(val);
+                    if (val === 'all') {
+                      setProductMinPrice('');
+                      setProductMaxPrice('');
+                    } else if (val === 'under-25k') {
+                      setProductMinPrice('');
+                      setProductMaxPrice('25000');
+                    } else if (val === '25k-50k') {
+                      setProductMinPrice('25000');
+                      setProductMaxPrice('50000');
+                    } else if (val === '50k-100k') {
+                      setProductMinPrice('50000');
+                      setProductMaxPrice('100000');
+                    } else if (val === 'above-100k') {
+                      setProductMinPrice('100000');
+                      setProductMaxPrice('');
+                    }
+                  }}
+                  className="px-3 py-2 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] text-xs font-bold cursor-pointer"
+                >
+                  <option value="all">Semua Harga</option>
+                  <option value="under-25k">&lt; Rp 25.000</option>
+                  <option value="25k-50k">Rp 25.000 - Rp 50.000</option>
+                  <option value="50k-100k">Rp 50.000 - Rp 100.000</option>
+                  <option value="above-100k">&gt; Rp 100.000</option>
+                  <option value="custom">Rentang Harga Kustom</option>
+                </select>
               </div>
-              <select
-                value={productCatFilter}
-                onChange={(e) => setProductCatFilter(e.target.value)}
-                className="px-3 py-2 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] text-xs font-bold cursor-pointer"
+
+              <button
+                type="button"
+                onClick={() => router.push('/admin/products/new')}
+                className="neo-btn px-4 py-2.5 rounded-xl bg-[#674ba7] text-white font-headline font-bold text-xs border-2 border-[#1c1b1b] neo-shadow-sm flex items-center gap-1.5 cursor-pointer self-start sm:self-auto shrink-0"
               >
-                <option value="all">Semua Kategori</option>
-                {CATEGORIES.map((c) => (
-                  <option key={c.slug} value={c.slug}>
-                    {c.title}
-                  </option>
-                ))}
-              </select>
+                <span className="material-symbols-outlined text-base">add_circle</span>
+                Tambah Produk Baru
+              </button>
             </div>
 
-            <button
-              type="button"
-              onClick={() => router.push('/admin/products/new')}
-              className="neo-btn px-4 py-2.5 rounded-xl bg-[#674ba7] text-white font-headline font-bold text-xs border-2 border-[#1c1b1b] neo-shadow-sm flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
-            >
-              <span className="material-symbols-outlined text-base">add_circle</span>
-              Tambah Produk Baru
-            </button>
+            {/* Price Range Inputs & Reset */}
+            <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-[#1c1b1b]/10 dark:border-[#484554]/60 text-xs">
+              <span className="font-bold text-[#494551] dark:text-[#cbc4d1] flex items-center gap-1">
+                <span className="material-symbols-outlined text-sm">payments</span>
+                Rentang Harga:
+              </span>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="number"
+                  min={0}
+                  step={1000}
+                  value={productMinPrice}
+                  onChange={(e) => {
+                    const nextMin = e.target.value;
+                    setProductMinPrice(nextMin);
+                    setProductPricePreset(nextMin || productMaxPrice ? 'custom' : 'all');
+                  }}
+                  placeholder="Min (Rp)"
+                  className="w-28 px-2.5 py-1.5 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] text-xs font-semibold tabular-nums"
+                />
+                <span className="font-bold text-[#494551] dark:text-[#cbc4d1]">–</span>
+                <input
+                  type="number"
+                  min={0}
+                  step={1000}
+                  value={productMaxPrice}
+                  onChange={(e) => {
+                    const nextMax = e.target.value;
+                    setProductMaxPrice(nextMax);
+                    setProductPricePreset(productMinPrice || nextMax ? 'custom' : 'all');
+                  }}
+                  placeholder="Max (Rp)"
+                  className="w-28 px-2.5 py-1.5 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] text-xs font-semibold tabular-nums"
+                />
+              </div>
+
+              {(productSearch || productCatFilter !== 'all' || productMinPrice || productMaxPrice || lowStockOnly) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProductSearch('');
+                    setProductCatFilter('all');
+                    setProductPricePreset('all');
+                    setProductMinPrice('');
+                    setProductMaxPrice('');
+                    setLowStockOnly(false);
+                  }}
+                  className="px-2.5 py-1.5 rounded-xl bg-rose-100 text-rose-900 border border-[#1c1b1b] text-[11px] font-bold flex items-center gap-1 cursor-pointer ml-auto"
+                >
+                  <span className="material-symbols-outlined text-sm">filter_alt_off</span>
+                  Reset Filter
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Product Status Filter Tabs: Published / Draft / Trash / Semua */}
