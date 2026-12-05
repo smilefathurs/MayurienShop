@@ -104,6 +104,38 @@ export const api = {
       });
       return res.json();
     },
+
+    async create(data: Partial<Product>) {
+      const res = await fetch(`${API_BASE}/products`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeader(),
+        },
+        body: JSON.stringify(data),
+      });
+      return res.json();
+    },
+
+    async update(id: string, data: Partial<Product>) {
+      const res = await fetch(`${API_BASE}/products/${id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeader(),
+        },
+        body: JSON.stringify(data),
+      });
+      return res.json();
+    },
+
+    async remove(id: string) {
+      const res = await fetch(`${API_BASE}/products/${id}`, {
+        method: 'DELETE',
+        headers: { ...getAuthHeader() },
+      });
+      return res.json();
+    },
   },
 
   categories: {
@@ -119,6 +151,66 @@ export const api = {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ code, subtotal }),
+      });
+      return res.json();
+    },
+
+    async listAll() {
+      const res = await fetch(`${API_BASE}/vouchers?all=true`, {
+        headers: { ...getAuthHeader() },
+      });
+      return res.json();
+    },
+
+    async create(data: { code: string; discount: number; min_spend: number }) {
+      const res = await fetch(`${API_BASE}/vouchers`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeader(),
+        },
+        body: JSON.stringify(data),
+      });
+      return res.json();
+    },
+
+    async toggle(id: string, is_active: boolean) {
+      const res = await fetch(`${API_BASE}/vouchers/${id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeader(),
+        },
+        body: JSON.stringify({ is_active }),
+      });
+      return res.json();
+    },
+
+    async remove(id: string) {
+      const res = await fetch(`${API_BASE}/vouchers/${id}`, {
+        method: 'DELETE',
+        headers: { ...getAuthHeader() },
+      });
+      return res.json();
+    },
+  },
+
+  admin: {
+    async listUsers() {
+      const res = await fetch(`${API_BASE}/admin/users`, {
+        headers: { ...getAuthHeader() },
+      });
+      return res.json();
+    },
+
+    async updateUser(data: { id: string; tier?: string; points?: number; role?: string }) {
+      const res = await fetch(`${API_BASE}/admin/users`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeader(),
+        },
+        body: JSON.stringify(data),
       });
       return res.json();
     },
