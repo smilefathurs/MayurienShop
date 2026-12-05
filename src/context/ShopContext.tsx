@@ -424,7 +424,14 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
         password: passwordInput,
         phone: phoneInput,
       });
-      if (res.success && res.token && res.user) {
+      if (res.success && res.needsEmailConfirmation) {
+        showToast(
+          'Pendaftaran Berhasil! 📧',
+          res.message || 'Silakan cek email untuk verifikasi akun sebelum login.',
+          'success'
+        );
+        return true;
+      } else if (res.success && res.token && res.user) {
         localStorage.setItem('mayurien_token', res.token);
         setCurrentUser(res.user);
         setCustomerInfo((prev) => ({
