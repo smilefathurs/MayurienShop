@@ -21,6 +21,7 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitActionRef = useRef<'back' | 'stay'>('back');
+  const submitStatusOverrideRef = useRef<'draft' | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [isCompressingImages, setIsCompressingImages] = useState(false);
   const [compressionSummary, setCompressionSummary] = useState<string | null>(null);
@@ -326,6 +327,8 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
         alt: `${shortTitle.trim() || title.trim()} - Gambar ${idx + 1}`,
       }));
 
+      const effectiveStatus = submitStatusOverrideRef.current ?? status;
+
       const payload: Partial<Product> = {
         title: title.trim(),
         shortTitle: shortTitle.trim() || title.trim(),
@@ -352,14 +355,14 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
         isTrending,
         isNewArrival,
         isPreOrder,
-        status,
+        status: effectiveStatus,
       };
 
       if (mode === 'edit' && initialProduct) {
         const res = await api.products.update(initialProduct.id, payload);
         if (res.success) {
           showToast(
-            'Produk Diperbarui ✨',
+            effectiveStatus === 'draft' ? 'Produk Disimpan sebagai Draft 📝' : 'Produk Diperbarui ✨',
             payload.shortTitle || initialProduct.shortTitle
           );
           if (submitActionRef.current === 'stay') {
@@ -378,10 +381,10 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
         const res = await api.products.create(payload);
         if (res.success) {
           showToast(
-            'Produk Ditambahkan 🎉',
+            effectiveStatus === 'draft' ? 'Draft Produk Tersimpan 📝' : 'Produk Ditambahkan 🎉',
             payload.shortTitle || 'Produk baru tersimpan.'
           );
-          router.push('/admin');
+          router.push('/admin?tab=products');
         } else {
           showToast(
             'Gagal Tambah Produk',
@@ -391,6 +394,7 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
         }
       }
     } finally {
+      submitStatusOverrideRef.current = null;
       setIsSubmitting(false);
     }
   };
@@ -435,8 +439,8 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
           )}
           <button
             type="button"
-            onClick={() => router.push('/admin')}
-            className="neo-btn px-4 py-2.5 rounded-xl bg-white dark:bg-[#25242d] border-2 border-[#1c1b1b] dark:border-[#484554] text-xs font-bold cursor-pointer"
+            onClick={() => router.push('/admin?tab=products')}
+            className="neo-btn px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 dark:bg-rose-600 dark:hover:bg-rose-500 text-white border-2 border-[#1c1b1b] neo-shadow-sm text-xs font-bold cursor-pointer"
           >
             Batal
           </button>
@@ -976,17 +980,33 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
 
             <div className="pt-2 space-y-2.5">
               {mode === 'create' ? (
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  onClick={() => {
-                    submitActionRef.current = 'back';
-                  }}
-                  className="neo-btn w-full py-3.5 rounded-2xl bg-[#674ba7] dark:bg-[#d0bcff] text-white dark:text-[#22055d] font-headline font-bold text-sm border-2 border-[#1c1b1b] neo-shadow flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-                >
-                  <span className="material-symbols-outlined text-lg">save</span>
-                  {isSubmitting ? 'Menyimpan...' : 'Simpan & Terbitkan Produk'}
-                </button>
+                <>
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    onClick={() => {
+                      submitActionRef.current = 'back';
+                      submitStatusOverrideRef.current = null;
+                    }}
+                    className="neo-btn w-full py-3.5 rounded-2xl bg-[#674ba7] dark:bg-[#d0bcff] text-white dark:text-[#22055d] font-headline font-bold text-sm border-2 border-[#1c1b1b] neo-shadow flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  >
+                    <span className="material-symbols-outlined text-lg">save</span>
+                    {isSubmitting ? 'Menyimpan...' : 'Simpan & Terbitkan Produk'}
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    onClick={() => {
+                      submitActionRef.current = 'back';
+                      submitStatusOverrideRef.current = 'draft';
+                      setStatus('draft');
+                    }}
+                    className="neo-btn w-full py-3 px-3 rounded-2xl bg-[#ffe081] hover:bg-[#ffd557] text-[#231b00] font-headline font-bold text-xs sm:text-sm border-2 border-[#1c1b1b] neo-shadow-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  >
+                    <span className="material-symbols-outlined text-lg">draft</span>
+                    {isSubmitting ? 'Menyimpan...' : 'Simpan Sebagai Draft'}
+                  </button>
+                </>
               ) : (
                 <>
                   <button
@@ -994,6 +1014,7 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
                     disabled={isSubmitting}
                     onClick={() => {
                       submitActionRef.current = 'back';
+                      submitStatusOverrideRef.current = null;
                     }}
                     className="neo-btn w-full py-3.5 px-3 rounded-2xl bg-[#674ba7] dark:bg-[#d0bcff] text-white dark:text-[#22055d] font-headline font-bold text-xs sm:text-sm border-2 border-[#1c1b1b] neo-shadow flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                   >
@@ -1007,6 +1028,7 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
                     disabled={isSubmitting}
                     onClick={() => {
                       submitActionRef.current = 'stay';
+                      submitStatusOverrideRef.current = null;
                     }}
                     className="neo-btn w-full py-3 px-3 rounded-2xl bg-[#f6f3f2] dark:bg-[#1b1a22] text-[#1c1b1b] dark:text-[#f5f3f7] hover:bg-[#eaddff] dark:hover:bg-[#32303d] font-headline font-bold text-xs sm:text-sm border-2 border-[#1c1b1b] dark:border-[#484554] neo-shadow-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                   >
@@ -1014,6 +1036,19 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
                     {isSubmitting
                       ? 'Menyimpan...'
                       : 'Simpan & Tetap di Halaman Edit'}
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    onClick={() => {
+                      submitActionRef.current = 'back';
+                      submitStatusOverrideRef.current = 'draft';
+                      setStatus('draft');
+                    }}
+                    className="neo-btn w-full py-3 px-3 rounded-2xl bg-[#ffe081] hover:bg-[#ffd557] text-[#231b00] font-headline font-bold text-xs sm:text-sm border-2 border-[#1c1b1b] neo-shadow-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  >
+                    <span className="material-symbols-outlined text-lg">draft</span>
+                    {isSubmitting ? 'Menyimpan...' : 'Simpan Sebagai Draft'}
                   </button>
                 </>
               )}
@@ -1214,7 +1249,7 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
                   type="button"
                   disabled={isCreatingCat}
                   onClick={() => setIsCatModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] font-bold cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 dark:bg-rose-600 dark:hover:bg-rose-500 text-white border-2 border-[#1c1b1b] font-bold cursor-pointer"
                 >
                   Batal
                 </button>
