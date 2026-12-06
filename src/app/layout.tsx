@@ -2,15 +2,30 @@ import type { Metadata } from 'next';
 import './globals.css';
 import { AppShell } from '@/components/AppShell';
 
+const siteUrl =
+  process.env.APP_URL?.startsWith('http')
+    ? process.env.APP_URL
+    : 'https://mayurien.com';
+
 export const metadata: Metadata = {
-  title: 'MayurienShop — Little Things, Big Happiness!',
+  metadataBase: new URL(siteUrl),
+  title: 'MayurienShop — Stationery Estetik, Planner & Desk Accessories',
   description:
-    'Little Things, Big Happiness! Toko online stationery estetik, journal supplies, dan cute desk accessories.',
+    'Toko online pernak-pernik alat tulis estetik, planner, jurnal, washi tape, dan aksesori meja gemas. Dilengkapi promo voucher, checkout cepat, dan asisten Tanya CS AI.',
   openGraph: {
     title: 'MayurienShop — Little Things, Big Happiness!',
     description:
-      'Little Things, Big Happiness! Toko online stationery estetik, journal supplies, dan cute desk accessories.',
+      'Toko online pernak-pernik alat tulis estetik, planner, jurnal, dan aksesori meja gemas dengan promo voucher & layanan Tanya CS AI.',
+    url: siteUrl,
+    siteName: 'MayurienShop',
+    locale: 'id_ID',
     type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'MayurienShop — Little Things, Big Happiness!',
+    description:
+      'Toko online pernak-pernik alat tulis estetik, planner, jurnal, dan aksesori meja gemas.',
   },
 };
 
