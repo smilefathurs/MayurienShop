@@ -13,6 +13,7 @@ import {
 } from '@/data/products';
 import { api } from '@/services/api';
 import { generateDummyReportOrders } from '@/data/dummyReportOrders';
+import { AdminSidebar } from '@/components/AdminSidebar';
 
 type PeriodPreset = 'all' | 'today' | '7d' | '30d' | 'month' | 'custom';
 
@@ -36,7 +37,7 @@ interface CustomerRow {
 
 export default function AdminReportsPage() {
   const router = useRouter();
-  const { currentUser, userOrders, setIsAuthModalOpen, showToast } = useShop();
+  const { currentUser, userOrders, setIsAuthModalOpen, logout, showToast } = useShop();
 
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [orders, setOrders] = useState<OrderRecord[]>(userOrders);
@@ -58,6 +59,13 @@ export default function AdminReportsPage() {
       (currentUser.role === 'admin' ||
         currentUser.role === 'super_admin' ||
         currentUser.tier?.toLowerCase() === 'super admin')
+  );
+
+  const isSuperAdmin = Boolean(
+    currentUser &&
+      (currentUser.role === 'super_admin' ||
+        (currentUser.role === 'admin' &&
+          currentUser.tier?.toLowerCase() === 'super admin'))
   );
 
   const fetchReportData = useCallback(async () => {
@@ -647,7 +655,24 @@ export default function AdminReportsPage() {
         </div>
       </div>
 
-      {/* Dummy Data Notice Banner */}
+      {/* Main Content Layout: Left Vertical Sidebar + Right Report Content */}
+      <div className="flex flex-col lg:flex-row gap-6 lg:items-stretch min-h-[calc(100vh-16rem)]">
+        <AdminSidebar
+          activeTab="reports"
+          isSuperAdmin={isSuperAdmin}
+          currentUser={currentUser}
+          badges={{
+            orders: orders.length,
+            products: products.length,
+            vouchers: vouchers.length,
+            customers: customers.filter((c) => c.role !== 'admin').length,
+            admins: customers.filter((c) => c.role === 'admin').length,
+          }}
+          onLogout={logout}
+        />
+
+        <div className="flex-1 min-w-0 w-full space-y-6">
+          {/* Dummy Data Notice Banner */}
       {useDummyData && (
         <div className="p-3.5 rounded-2xl bg-[#ffe081] text-[#231b00] border-2 border-[#1c1b1b] neo-shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs print:hidden">
           <div className="flex items-center gap-2 font-bold">
@@ -1144,6 +1169,8 @@ export default function AdminReportsPage() {
             </div>
           )}
         </section>
+      </div>
+        </div>
       </div>
     </div>
   );
