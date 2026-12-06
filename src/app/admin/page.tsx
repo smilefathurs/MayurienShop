@@ -721,6 +721,21 @@ export default function AdminDashboardPage() {
                   </button>
                 );
               })}
+              <button
+                type="button"
+                onClick={() => router.push('/admin/reports')}
+                className="neo-btn shrink-0 lg:w-full px-3.5 py-2.5 rounded-2xl border-2 bg-transparent border-transparent hover:border-[#1c1b1b]/25 dark:hover:border-[#484554] text-[#1c1b1b] dark:text-[#f5f3f7] hover:bg-[#f6f3f2] dark:hover:bg-[#32303d] font-headline font-bold text-xs sm:text-sm flex items-center justify-between gap-2 cursor-pointer transition-colors"
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <span className="material-symbols-outlined text-lg shrink-0">
+                    bar_chart
+                  </span>
+                  <span className="truncate">Laporan Penjualan</span>
+                </span>
+                <span className="material-symbols-outlined text-sm shrink-0 opacity-70">
+                  arrow_forward
+                </span>
+              </button>
             </nav>
 
             {/* Bottom Account Info + Logout Button */}
