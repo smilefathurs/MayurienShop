@@ -195,7 +195,7 @@ export const CustomerServiceAiWidget: React.FC = () => {
               </div>
               <div className="min-w-0">
                 <h3 className="font-headline font-bold text-sm text-[#1c1b1b] dark:text-[#f5f3f7] truncate">
-                  Mayurien CS &amp; Stylist AI
+                  MayurienShop CS
                 </h3>
                 <p className="text-[11px] font-bold text-[#494551] dark:text-[#cbc4d1] truncate">
                   Sisa {quota.remaining}/{quota.limit} chat (24 jam)
@@ -314,7 +314,7 @@ export const CustomerServiceAiWidget: React.FC = () => {
         <span className="material-symbols-outlined text-xl">
           {isOpen ? 'close' : 'support_agent'}
         </span>
-        <span className="hidden sm:inline">CS &amp; Stylist AI</span>
+        <span className="hidden sm:inline">MayurienShop CS</span>
         <span className="px-1.5 py-0.5 rounded-full bg-[#ffe081] text-[#231b00] border border-[#1c1b1b] text-[10px] font-extrabold tabular-nums">
           {quota.remaining}/{quota.limit}
         </span>
