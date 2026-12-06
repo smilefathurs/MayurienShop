@@ -246,7 +246,7 @@ export const CustomerServiceAiWidget: React.FC = () => {
               </div>
               <div className="min-w-0">
                 <h3 className="font-headline font-bold text-sm text-[#1c1b1b] dark:text-[#f5f3f7] truncate">
-                  MayurienShop CS
+                  Tanya CS AI
                 </h3>
                 <p className="text-[11px] font-bold text-[#494551] dark:text-[#cbc4d1] truncate">
                   {isUnlimited
@@ -383,7 +383,7 @@ export const CustomerServiceAiWidget: React.FC = () => {
         <span className="material-symbols-outlined text-xl">
           {isOpen ? 'close' : 'support_agent'}
         </span>
-        <span className="hidden sm:inline">MayurienShop CS</span>
+        <span className="hidden sm:inline">Tanya CS AI</span>
         <span className="px-1.5 py-0.5 rounded-full bg-[#ffe081] text-[#231b00] border border-[#1c1b1b] text-[10px] font-extrabold tabular-nums">
           {isUnlimited ? '∞' : `${quota.remaining}/${quota.limit}`}
         </span>
