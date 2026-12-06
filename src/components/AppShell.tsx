@@ -6,6 +6,7 @@ import { Header } from '@/components/Header';
 import { Footer } from '@/components/Footer';
 import { MobileBottomNav } from '@/components/MobileBottomNav';
 import { AuthModal } from '@/components/AuthModal';
+import { CustomerServiceAiWidget } from '@/components/CustomerServiceAiWidget';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 
 const AppShellInner: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -20,6 +21,7 @@ const AppShellInner: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       <Footer />
       <MobileBottomNav />
       <AuthModal />
+      <CustomerServiceAiWidget />
 
       {/* Neobrutalist Toast Notifications */}
       {toasts.length > 0 && (
