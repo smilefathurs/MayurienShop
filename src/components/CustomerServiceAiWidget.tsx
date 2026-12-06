@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useShop } from '@/context/ShopContext';
 
@@ -41,7 +42,7 @@ function getAuthHeaders(): Record<string, string> {
 
 export const CustomerServiceAiWidget: React.FC = () => {
   const pathname = usePathname();
-  const { currentUser } = useShop();
+  const { currentUser, products } = useShop();
 
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([INITIAL_GREETING]);
@@ -224,6 +225,67 @@ export const CustomerServiceAiWidget: React.FC = () => {
     }
   };
 
+  const productLinkMatchers = useMemo(() => {
+    const entries: { name: string; slug: string }[] = [];
+    for (const p of products) {
+      if (p.title) entries.push({ name: p.title, slug: p.slug });
+      if (p.shortTitle && p.shortTitle !== p.title) {
+        entries.push({ name: p.shortTitle, slug: p.slug });
+      }
+    }
+    return entries.sort((a, b) => b.name.length - a.name.length);
+  }, [products]);
+
+  const renderTextWithProductNames = (
+    segment: string,
+    keyPrefix: string
+  ): React.ReactNode => {
+    if (!segment || productLinkMatchers.length === 0) return segment;
+
+    const escaped = productLinkMatchers.map((m) =>
+      m.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    );
+    const nameRegex = new RegExp(`(${escaped.join('|')})`, 'gi');
+    const parts = segment.split(nameRegex);
+
+    return parts.map((part, idx) => {
+      const matched = productLinkMatchers.find(
+        (m) => m.name.toLowerCase() === part.toLowerCase()
+      );
+      if (!matched) {
+        return <React.Fragment key={`${keyPrefix}-t-${idx}`}>{part}</React.Fragment>;
+      }
+      return (
+        <Link
+          key={`${keyPrefix}-n-${idx}`}
+          href={`/product/${matched.slug}`}
+          className="font-bold text-[#674ba7] dark:text-[#d0bcff] underline decoration-2 underline-offset-2 hover:opacity-80"
+        >
+          {part}
+        </Link>
+      );
+    });
+  };
+
+  const renderAssistantMessage = (text: string): React.ReactNode => {
+    const urlParts = text.split(/(\/product\/[a-zA-Z0-9_-]+)/g);
+    return urlParts.map((part, idx) => {
+      if (/^\/product\/[a-zA-Z0-9_-]+$/.test(part)) {
+        return (
+          <Link
+            key={`prod-link-${idx}`}
+            href={part}
+            className="inline-flex items-center gap-1 mx-0.5 px-2 py-0.5 rounded-lg bg-[#eaddff] dark:bg-[#4f348d] text-[#22055d] dark:text-[#eaddff] border border-[#1c1b1b] text-[11px] font-bold hover:bg-[#d0bcff] dark:hover:bg-[#674ba7] transition-colors align-baseline"
+          >
+            <span>Lihat Produk</span>
+            <span className="material-symbols-outlined text-xs">arrow_forward</span>
+          </Link>
+        );
+      }
+      return renderTextWithProductNames(part, `seg-${idx}`);
+    });
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     sendMessage();
@@ -300,7 +362,7 @@ export const CustomerServiceAiWidget: React.FC = () => {
                         : 'bg-white dark:bg-[#25242d] text-[#1c1b1b] dark:text-[#f5f3f7] font-medium rounded-bl-sm neo-shadow-sm'
                     }`}
                   >
-                    {msg.text}
+                    {isUser ? msg.text : renderAssistantMessage(msg.text)}
                   </div>
                 </div>
               );

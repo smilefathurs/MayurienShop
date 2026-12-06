@@ -108,6 +108,8 @@ function formatRemainingDuration(ms: number): string {
 function sanitizeAiResponse(text: string): string {
   return text
     .replace(/\r\n/g, '\n')
+    // Convert markdown links [Label](/product/slug) into "Label /product/slug"
+    .replace(/\[([^\]]+)\]\((\/product\/[a-zA-Z0-9_-]+)\)/g, '$1 ($2)')
     // Convert markdown bullet "* " at start of line into "- "
     .replace(/^[ \t]*\*+[ \t]+/gm, '- ')
     // Remove bold/italic asterisks & underscores
@@ -449,6 +451,7 @@ export async function POST(req: NextRequest) {
       '',
       'ATURAN KETAT (WAJIB DIPATUHI):',
       '- DILARANG KERAS mengarang produk, harga, varian, promo, atau jumlah stok di luar data katalog resmi di bawah ini. Jika produk tidak ada di katalog atau stoknya 0, katakan dengan jujur tidak tersedia dan sarankan alternatif yang benar-benar ada di katalog.',
+      '- Setiap kali menyebut atau merekomendasikan produk dari katalog, WAJIB sertakan path URL produk persis dari data katalog, contohnya: /product/pastel-cloud-daily-planner-2025 (tulis langsung tanpa format link markdown).',
       '- DILARANG menjawab topik apa pun di luar konteks MayurienShop (misalnya coding, matematika umum, politik, berita, resep masakan, atau hal umum lainnya). Jika ditanya di luar konteks toko, tolak dengan sopan dan arahkan kembali ke bantuan belanja MayurienShop.',
       '- Jawab dengan ramah, profesional, ringkas, dan tidak bertele-tele.',
       '',
