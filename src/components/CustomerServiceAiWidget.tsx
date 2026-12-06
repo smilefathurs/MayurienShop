@@ -15,6 +15,7 @@ interface QuotaState {
   used: number;
   remaining: number;
   resetAt: number | null;
+  unlimited?: boolean;
 }
 
 const INITIAL_GREETING: ChatMessage = {
@@ -125,7 +126,14 @@ export const CustomerServiceAiWidget: React.FC = () => {
 
   if (isAdminRoute) return null;
 
-  const isLimitReached = quota.remaining <= 0;
+  const isSuperAdmin = Boolean(
+    currentUser &&
+      (currentUser.role === 'super_admin' ||
+        (currentUser.role === 'admin' &&
+          currentUser.tier?.toLowerCase() === 'super admin'))
+  );
+  const isUnlimited = Boolean(quota.unlimited || isSuperAdmin);
+  const isLimitReached = !isUnlimited && quota.remaining <= 0;
 
   const formatResetTime = (resetAt: number | null): string => {
     if (!resetAt) return '';
@@ -241,10 +249,13 @@ export const CustomerServiceAiWidget: React.FC = () => {
                   MayurienShop CS
                 </h3>
                 <p className="text-[11px] font-bold text-[#494551] dark:text-[#cbc4d1] truncate">
-                  Sisa {quota.remaining}/{quota.limit} chat (24 jam)
-                  {quota.resetAt && quota.used > 0
-                    ? ` · Reset ${formatResetTime(quota.resetAt)}`
-                    : ''}
+                  {isUnlimited
+                    ? 'Super Admin · Chat Tak Terbatas'
+                    : `Sisa ${quota.remaining}/${quota.limit} chat (24 jam)${
+                        quota.resetAt && quota.used > 0
+                          ? ` · Reset ${formatResetTime(quota.resetAt)}`
+                          : ''
+                      }`}
                 </p>
               </div>
             </div>
@@ -374,7 +385,7 @@ export const CustomerServiceAiWidget: React.FC = () => {
         </span>
         <span className="hidden sm:inline">MayurienShop CS</span>
         <span className="px-1.5 py-0.5 rounded-full bg-[#ffe081] text-[#231b00] border border-[#1c1b1b] text-[10px] font-extrabold tabular-nums">
-          {quota.remaining}/{quota.limit}
+          {isUnlimited ? '∞' : `${quota.remaining}/${quota.limit}`}
         </span>
       </button>
     </div>

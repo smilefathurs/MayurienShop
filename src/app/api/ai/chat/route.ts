@@ -127,9 +127,20 @@ async function resolveQuotaIdentity(req: NextRequest): Promise<{
   key: string;
   guestIdToSet?: string;
   record: QuotaRecord;
+  isSuperAdmin: boolean;
 }> {
   const now = Date.now();
-  const { user } = await getAuthenticatedProfile(req).catch(() => ({ user: null }));
+  const { user, profile } = await getAuthenticatedProfile(req).catch(() => ({
+    user: null,
+    profile: null,
+  }));
+
+  const isSuperAdmin = Boolean(
+    user &&
+      (profile?.role === 'super_admin' ||
+        (profile?.role === 'admin' &&
+          (profile?.tier || '').toLowerCase() === 'super admin'))
+  );
 
   let key: string;
   let guestIdToSet: string | undefined;
@@ -168,10 +179,19 @@ async function resolveQuotaIdentity(req: NextRequest): Promise<{
     quotaMap.delete(key);
   }
 
-  return { key, guestIdToSet, record: merged };
+  return { key, guestIdToSet, record: merged, isSuperAdmin };
 }
 
-function buildQuotaResponse(record: QuotaRecord) {
+function buildQuotaResponse(record: QuotaRecord, isSuperAdmin = false) {
+  if (isSuperAdmin) {
+    return {
+      limit: CHAT_LIMIT,
+      used: 0,
+      remaining: 9999,
+      resetAt: null,
+      unlimited: true,
+    };
+  }
   const resetAt = record.firstChatAt > 0 ? record.firstChatAt + WINDOW_MS : null;
   const remaining = Math.max(0, CHAT_LIMIT - record.count);
   return {
@@ -179,6 +199,7 @@ function buildQuotaResponse(record: QuotaRecord) {
     used: record.count,
     remaining,
     resetAt,
+    unlimited: false,
   };
 }
 
@@ -360,12 +381,12 @@ async function callGemini(
 }
 
 export async function GET(req: NextRequest) {
-  const { record, guestIdToSet } = await resolveQuotaIdentity(req);
+  const { record, guestIdToSet, isSuperAdmin } = await resolveQuotaIdentity(req);
   const res = NextResponse.json({
     success: true,
-    quota: buildQuotaResponse(record),
+    quota: buildQuotaResponse(record, isSuperAdmin),
   });
-  if (guestIdToSet || record.count > 0) {
+  if (!isSuperAdmin && (guestIdToSet || record.count > 0)) {
     applyQuotaCookies(res, record, guestIdToSet);
   }
   return res;
@@ -398,12 +419,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { key, guestIdToSet, record } = await resolveQuotaIdentity(req);
+    const { key, guestIdToSet, record, isSuperAdmin } = await resolveQuotaIdentity(req);
     const now = Date.now();
 
-    if (record.count >= CHAT_LIMIT && record.firstChatAt > 0) {
+    if (!isSuperAdmin && record.count >= CHAT_LIMIT && record.firstChatAt > 0) {
       const remainingMs = record.firstChatAt + WINDOW_MS - now;
-      const quota = buildQuotaResponse(record);
+      const quota = buildQuotaResponse(record, false);
       const res = NextResponse.json(
         {
           success: false,
@@ -448,6 +469,14 @@ export async function POST(req: NextRequest) {
 
     const cleanReply = sanitizeAiResponse(rawReply);
 
+    if (isSuperAdmin) {
+      return NextResponse.json({
+        success: true,
+        reply: cleanReply,
+        quota: buildQuotaResponse(record, true),
+      });
+    }
+
     const updatedRecord: QuotaRecord = {
       key,
       count: record.count + 1,
@@ -458,7 +487,7 @@ export async function POST(req: NextRequest) {
     const res = NextResponse.json({
       success: true,
       reply: cleanReply,
-      quota: buildQuotaResponse(updatedRecord),
+      quota: buildQuotaResponse(updatedRecord, false),
     });
     applyQuotaCookies(res, updatedRecord, guestIdToSet);
     return res;
