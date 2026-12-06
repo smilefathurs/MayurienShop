@@ -20,12 +20,12 @@ interface QuotaState {
 const INITIAL_GREETING: ChatMessage = {
   id: 'welcome-msg',
   role: 'assistant',
-  text: 'Halo! Saya CS & Stylist MayurienShop.\nAda yang bisa saya bantu seputar rekomendasi produk, cek stok, promo aktif, atau hitung rekomendasi size dari BB/TB kamu?',
+  text: 'Halo! Saya CS & Stylist MayurienShop.\nAda yang bisa saya bantu seputar rekomendasi produk stationery, cek stok, varian, atau promo aktif?',
 };
 
 const QUICK_PROMPTS = [
   'Rekomendasi produk best seller',
-  'Hitung size untuk BB 55 kg TB 165 cm',
+  'Rekomendasi kado stationery di bawah Rp 50.000',
   'Info voucher & promo aktif',
 ];
 
@@ -282,7 +282,7 @@ export const CustomerServiceAiWidget: React.FC = () => {
                   onChange={(e) => setInput(e.target.value)}
                   disabled={isSending}
                   maxLength={600}
-                  placeholder="Tanya produk, stok, atau size (BB/TB)..."
+                  placeholder="Tanya produk, stok, varian, atau promo..."
                   className="flex-1 px-3 py-2 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] border-2 border-[#1c1b1b] dark:border-[#484554] text-xs font-semibold text-[#1c1b1b] dark:text-[#f5f3f7] focus:outline-none focus:ring-2 focus:ring-[#674ba7]"
                 />
                 <button
