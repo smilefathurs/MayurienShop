@@ -46,6 +46,7 @@ export const CustomerServiceAiWidget: React.FC = () => {
   const { currentUser, products } = useShop();
 
   const [isOpen, setIsOpen] = useState(false);
+  const [isConfirmClearOpen, setIsConfirmClearOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([INITIAL_GREETING]);
   const [input, setInput] = useState('');
   const [isSending, setIsSending] = useState(false);
@@ -97,6 +98,7 @@ export const CustomerServiceAiWidget: React.FC = () => {
   const handleClearChat = () => {
     setMessages([INITIAL_GREETING]);
     setErrorMsg(null);
+    setIsConfirmClearOpen(false);
     try {
       localStorage.removeItem(storageKey);
     } catch {
@@ -322,7 +324,7 @@ export const CustomerServiceAiWidget: React.FC = () => {
         <div
           role="dialog"
           aria-label="Customer Service & Stylist AI MayurienShop"
-          className="w-[calc(100vw-2rem)] sm:w-[390px] h-[520px] max-h-[75vh] rounded-3xl bg-[#ffffff] dark:bg-[#25242d] border-2 border-[#1c1b1b] dark:border-[#484554] neo-shadow-lg flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-3 duration-200"
+          className="relative w-[calc(100vw-2rem)] sm:w-[390px] h-[520px] max-h-[75vh] rounded-3xl bg-[#ffffff] dark:bg-[#25242d] border-2 border-[#1c1b1b] dark:border-[#484554] neo-shadow-lg flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-3 duration-200"
         >
           {/* Header */}
           <div className="px-4 py-3.5 bg-gradient-to-r from-[#eaddff] via-[#ffffff] to-[#ffd9e3] dark:from-[#362b54] dark:via-[#25242d] dark:to-[#422337] border-b-2 border-[#1c1b1b] dark:border-[#484554] flex items-center justify-between gap-2 shrink-0">
@@ -349,7 +351,7 @@ export const CustomerServiceAiWidget: React.FC = () => {
               {messages.length > 1 && (
                 <button
                   type="button"
-                  onClick={handleClearChat}
+                  onClick={() => setIsConfirmClearOpen(true)}
                   disabled={isSending}
                   title="Hapus riwayat chat"
                   aria-label="Hapus riwayat chat"
@@ -491,6 +493,47 @@ export const CustomerServiceAiWidget: React.FC = () => {
               </p>
             )}
           </div>
+
+          {/* Clear Chat Confirmation Pop-up */}
+          {isConfirmClearOpen && (
+            <div
+              onClick={() => setIsConfirmClearOpen(false)}
+              className="absolute inset-0 z-10 bg-black/55 backdrop-blur-xs flex items-center justify-center p-5"
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-xs rounded-2xl bg-white dark:bg-[#25242d] border-2 border-[#1c1b1b] dark:border-[#484554] neo-shadow p-4 space-y-3 text-center"
+              >
+                <div className="w-10 h-10 mx-auto rounded-xl bg-rose-100 dark:bg-rose-950/70 text-rose-600 dark:text-rose-300 border border-[#1c1b1b] flex items-center justify-center">
+                  <span className="material-symbols-outlined text-xl">delete_forever</span>
+                </div>
+                <div className="space-y-1">
+                  <h4 className="font-headline font-bold text-sm text-[#1c1b1b] dark:text-[#f5f3f7]">
+                    Hapus Riwayat Chat?
+                  </h4>
+                  <p className="text-[11px] text-[#494551] dark:text-[#cbc4d1] leading-relaxed">
+                    Semua percakapan di jendela ini akan dihapus. Sisa kuota chat Anda tetap terjaga.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setIsConfirmClearOpen(false)}
+                    className="flex-1 py-2 rounded-xl bg-[#f6f3f2] dark:bg-[#1b1a22] text-[#1c1b1b] dark:text-[#f5f3f7] border-2 border-[#1c1b1b] text-xs font-bold cursor-pointer hover:bg-[#eaddff] dark:hover:bg-[#32303d]"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleClearChat}
+                    className="flex-1 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white border-2 border-[#1c1b1b] text-xs font-bold cursor-pointer neo-shadow-sm"
+                  >
+                    Ya, Hapus
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
