@@ -28,6 +28,7 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
   const [compressionSummary, setCompressionSummary] = useState<string | null>(null);
   const [isCompressingCatImage, setIsCompressingCatImage] = useState(false);
   const [catCompressionSummary, setCatCompressionSummary] = useState<string | null>(null);
+  const [isGeneratingDesc, setIsGeneratingDesc] = useState(false);
 
   const [categoriesList, setCategoriesList] = useState<CategoryInfo[]>(CATEGORIES);
   const [isCatModalOpen, setIsCatModalOpen] = useState(false);
@@ -244,6 +245,94 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
     } finally {
       setIsCompressingImages(false);
       if (e.target) e.target.value = '';
+    }
+  };
+
+  const handleGenerateDescription = async () => {
+    const productName = title.trim() || shortTitle.trim();
+    if (productName.length < 2) {
+      showToast(
+        'Nama Produk Masih Kosong',
+        'Isi Judul atau Nama Singkat produk terlebih dahulu sebelum generate deskripsi.',
+        'warning'
+      );
+      return;
+    }
+
+    setIsGeneratingDesc(true);
+    try {
+      const cat =
+        categoriesList.find((c) => c.slug === categorySlug) ||
+        categoriesList[0] ||
+        CATEGORIES[0];
+
+      const highlights = highlightsText
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean);
+      const colorVariants = variantsText
+        .split(',')
+        .map((v) => v.trim())
+        .filter(Boolean);
+      const layoutVariants = layoutText
+        .split(',')
+        .map((l) => l.trim())
+        .filter(Boolean);
+
+      let token = '';
+      try {
+        token = localStorage.getItem('mayurien_token') || '';
+      } catch {
+        // ignore
+      }
+
+      const res = await fetch('/api/admin/ai/generate-description', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          title: title.trim() || undefined,
+          shortTitle: shortTitle.trim() || undefined,
+          categoryTitle: cat?.title,
+          shortSubtitle: shortSubtitle.trim() || undefined,
+          price: price ? Number(price) : undefined,
+          compareAtPrice: compareAtPrice ? Number(compareAtPrice) : undefined,
+          stock: stock ? Number(stock) : undefined,
+          stockNote: stockNote.trim() || undefined,
+          badgeText: badgeText.trim() || undefined,
+          colorVariants: colorVariants.length > 0 ? colorVariants : undefined,
+          layoutVariants: layoutVariants.length > 0 ? layoutVariants : undefined,
+          highlights: highlights.length > 0 ? highlights : undefined,
+          isTrending,
+          isNewArrival,
+          isPreOrder,
+        }),
+      });
+
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success && data?.description) {
+        setDescription(data.description);
+        showToast(
+          'Deskripsi AI Siap ✨',
+          'Deskripsi otomatis berhasil dibuat berdasarkan data produk.'
+        );
+      } else {
+        showToast(
+          'Gagal Generate Deskripsi',
+          data?.message || 'Silakan coba lagi.',
+          'warning'
+        );
+      }
+    } catch {
+      showToast(
+        'Koneksi Gagal',
+        'Tidak dapat menghubungi layanan AI.',
+        'warning'
+      );
+    } finally {
+      setIsGeneratingDesc(false);
     }
   };
 
@@ -571,11 +660,26 @@ export const AdminProductForm: React.FC<AdminProductFormProps> = ({
               </div>
 
               <div className="sm:col-span-2">
-                <label className="block text-xs font-bold mb-1.5">
-                  Deskripsi Lengkap *
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
+                  <label className="block text-xs font-bold">
+                    Deskripsi Lengkap *
+                  </label>
+                  <button
+                    type="button"
+                    disabled={isGeneratingDesc}
+                    onClick={handleGenerateDescription}
+                    className="neo-btn px-3 py-1 rounded-xl bg-[#eaddff] hover:bg-[#d0bcff] text-[#22055d] border border-[#1c1b1b] text-[11px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50 transition-colors"
+                  >
+                    <span className="material-symbols-outlined text-sm">
+                      {isGeneratingDesc ? 'hourglass_top' : 'auto_awesome'}
+                    </span>
+                    {isGeneratingDesc
+                      ? 'Membuat deskripsi...'
+                      : 'Generate Deskripsi AI'}
+                  </button>
+                </div>
                 <textarea
-                  rows={4}
+                  rows={5}
                   required
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}

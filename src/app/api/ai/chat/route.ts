@@ -38,6 +38,7 @@ const chatRequestSchema = z.object({
 
 function getSigningSecret(): string {
   return (
+    process.env.CS_GEMINI_API_KEY ||
     process.env.GEMINI_API_KEY ||
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
     process.env.SUPABASE_PUBLISHABLE_ ||
@@ -396,13 +397,17 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const apiKey = process.env.GEMINI_API_KEY?.trim();
+    const apiKey = (
+      process.env.CS_GEMINI_API_KEY ||
+      process.env.GEMINI_API_KEY ||
+      ''
+    ).trim();
     if (!apiKey) {
       return NextResponse.json(
         {
           success: false,
           message:
-            'GEMINI_API_KEY belum dikonfigurasi di server. Hubungi admin toko.',
+            'CS_GEMINI_API_KEY belum dikonfigurasi di server. Hubungi admin toko.',
         },
         { status: 500 }
       );
