@@ -684,32 +684,46 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
-      {/* Navigation Tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
-        {navItems.map((item) => {
-          const active = tab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id)}
-              className={`neo-btn shrink-0 px-4 py-2.5 rounded-2xl border-2 border-[#1c1b1b] dark:border-[#484554] font-headline font-bold text-xs sm:text-sm flex items-center gap-2 cursor-pointer transition-colors ${
-                active
-                  ? 'bg-[#674ba7] dark:bg-[#d0bcff] text-white dark:text-[#22055d] neo-shadow-sm'
-                  : 'bg-white dark:bg-[#25242d] text-[#1c1b1b] dark:text-[#f5f3f7] hover:bg-[#f6f3f2] dark:hover:bg-[#32303d]'
-              }`}
-            >
-              <span className="material-symbols-outlined text-lg">{item.icon}</span>
-              <span>{item.label}</span>
-              {item.badge !== undefined && item.badge > 0 && (
-                <span className="px-2 py-0.5 rounded-full bg-[#ffd9e3] text-[#3e0020] border border-[#1c1b1b] text-[10px] font-extrabold tabular-nums">
-                  {item.badge}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+      {/* Main Content Layout: Left Vertical Sidebar + Right Tab Content */}
+      <div className="flex flex-col lg:flex-row gap-6 items-start">
+        {/* Left Vertical Navigation Menu */}
+        <aside className="w-full lg:w-64 shrink-0 lg:sticky lg:top-24">
+          <nav
+            aria-label="Menu Dashboard Admin"
+            className="p-2.5 rounded-3xl bg-white dark:bg-[#25242d] border-2 border-[#1c1b1b] dark:border-[#484554] neo-shadow-sm flex flex-row lg:flex-col gap-1.5 overflow-x-auto lg:overflow-x-visible"
+          >
+            {navItems.map((item) => {
+              const active = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setTab(item.id)}
+                  className={`neo-btn shrink-0 lg:w-full px-3.5 py-2.5 rounded-2xl border-2 font-headline font-bold text-xs sm:text-sm flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                    active
+                      ? 'bg-[#674ba7] dark:bg-[#d0bcff] text-white dark:text-[#22055d] border-[#1c1b1b] neo-shadow-sm'
+                      : 'bg-transparent border-transparent hover:border-[#1c1b1b]/25 dark:hover:border-[#484554] text-[#1c1b1b] dark:text-[#f5f3f7] hover:bg-[#f6f3f2] dark:hover:bg-[#32303d]'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <span className="material-symbols-outlined text-lg shrink-0">
+                      {item.icon}
+                    </span>
+                    <span className="truncate">{item.label}</span>
+                  </span>
+                  {item.badge !== undefined && item.badge > 0 && (
+                    <span className="px-2 py-0.5 rounded-full bg-[#ffd9e3] text-[#3e0020] border border-[#1c1b1b] text-[10px] font-extrabold tabular-nums shrink-0">
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </aside>
+
+        {/* Right Content Area */}
+        <div className="flex-1 min-w-0 w-full">
 
       {/* TAB 1: OVERVIEW */}
       {tab === 'overview' && (
@@ -1843,6 +1857,8 @@ export default function AdminDashboardPage() {
           ))}
         </div>
       )}
+        </div>
+      </div>
 
       {/* MODAL: ORDER DETAIL */}
       {selectedOrder && (
