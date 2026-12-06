@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useShop } from '@/context/ShopContext';
+import { formatIDR, Product } from '@/data/products';
 
 interface ChatMessage {
   id: string;
@@ -267,23 +268,46 @@ export const CustomerServiceAiWidget: React.FC = () => {
     });
   };
 
-  const renderAssistantMessage = (text: string): React.ReactNode => {
-    const urlParts = text.split(/(\/product\/[a-zA-Z0-9_-]+)/g);
-    return urlParts.map((part, idx) => {
-      if (/^\/product\/[a-zA-Z0-9_-]+$/.test(part)) {
-        return (
-          <Link
-            key={`prod-link-${idx}`}
-            href={part}
-            className="inline-flex items-center gap-1 mx-0.5 px-2 py-0.5 rounded-lg bg-[#eaddff] dark:bg-[#4f348d] text-[#22055d] dark:text-[#eaddff] border border-[#1c1b1b] text-[11px] font-bold hover:bg-[#d0bcff] dark:hover:bg-[#674ba7] transition-colors align-baseline"
-          >
-            <span>Lihat Produk</span>
-            <span className="material-symbols-outlined text-xs">arrow_forward</span>
-          </Link>
-        );
+  const extractRecommendedProducts = (text: string): Product[] => {
+    const found: Product[] = [];
+    const seenIds = new Set<string>();
+
+    const addIfMatch = (prod?: Product) => {
+      if (prod && !seenIds.has(prod.id)) {
+        seenIds.add(prod.id);
+        found.push(prod);
       }
-      return renderTextWithProductNames(part, `seg-${idx}`);
-    });
+    };
+
+    // 1. Match explicit /product/<slug> paths in order
+    const slugMatches = text.matchAll(/\/product\/([a-zA-Z0-9_-]+)/g);
+    for (const m of slugMatches) {
+      const slug = m[1];
+      addIfMatch(products.find((p) => p.slug === slug));
+    }
+
+    // 2. Match exact product titles / shortTitles mentioned in text
+    const lowerText = text.toLowerCase();
+    for (const matcher of productLinkMatchers) {
+      if (lowerText.includes(matcher.name.toLowerCase())) {
+        addIfMatch(products.find((p) => p.slug === matcher.slug));
+      }
+    }
+
+    return found;
+  };
+
+  const cleanBubbleText = (text: string): string => {
+    return text
+      .replace(/\s*\(\/product\/[a-zA-Z0-9_-]+\)/g, '')
+      .replace(/\s*(?:->|→|:)?\s*\/product\/[a-zA-Z0-9_-]+/g, '')
+      .replace(/[ \t]+\n/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  };
+
+  const renderAssistantMessage = (text: string): React.ReactNode => {
+    return renderTextWithProductNames(cleanBubbleText(text), 'msg');
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -350,20 +374,55 @@ export const CustomerServiceAiWidget: React.FC = () => {
           <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-[#fcf9f8] dark:bg-[#1b1a22]">
             {messages.map((msg) => {
               const isUser = msg.role === 'user';
+              const recommendedProducts = !isUser
+                ? extractRecommendedProducts(msg.text)
+                : [];
+
               return (
-                <div
-                  key={msg.id}
-                  className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}
-                >
-                  <div
-                    className={`max-w-[85%] px-3.5 py-2.5 rounded-2xl text-xs sm:text-[13px] leading-relaxed whitespace-pre-line border-2 border-[#1c1b1b] ${
-                      isUser
-                        ? 'bg-[#674ba7] dark:bg-[#d0bcff] text-white dark:text-[#22055d] font-semibold rounded-br-sm'
-                        : 'bg-white dark:bg-[#25242d] text-[#1c1b1b] dark:text-[#f5f3f7] font-medium rounded-bl-sm neo-shadow-sm'
-                    }`}
-                  >
-                    {isUser ? msg.text : renderAssistantMessage(msg.text)}
+                <div key={msg.id} className="space-y-2">
+                  <div className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
+                    <div
+                      className={`max-w-[85%] px-3.5 py-2.5 rounded-2xl text-xs sm:text-[13px] leading-relaxed whitespace-pre-line border-2 border-[#1c1b1b] ${
+                        isUser
+                          ? 'bg-[#674ba7] dark:bg-[#d0bcff] text-white dark:text-[#22055d] font-semibold rounded-br-sm'
+                          : 'bg-white dark:bg-[#25242d] text-[#1c1b1b] dark:text-[#f5f3f7] font-medium rounded-bl-sm neo-shadow-sm'
+                      }`}
+                    >
+                      {isUser ? msg.text : renderAssistantMessage(msg.text)}
+                    </div>
                   </div>
+
+                  {recommendedProducts.length > 0 && (
+                    <div className="space-y-2 pr-2">
+                      {recommendedProducts.map((prod) => (
+                        <Link
+                          key={`${msg.id}-card-${prod.id}`}
+                          href={`/product/${prod.slug}`}
+                          className="neo-btn flex items-center justify-between gap-3 p-2.5 rounded-2xl bg-white dark:bg-[#25242d] hover:bg-[#f6f3f2] dark:hover:bg-[#32303d] border-2 border-[#1c1b1b] dark:border-[#484554] neo-shadow-sm transition-colors group"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                            <img
+                              src={prod.imageUrl}
+                              alt={prod.shortTitle}
+                              referrerPolicy="no-referrer"
+                              className="w-11 h-11 rounded-xl object-cover border border-[#1c1b1b] shrink-0 bg-[#f6f3f2]"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <p className="font-headline font-bold text-xs text-[#1c1b1b] dark:text-[#f5f3f7] truncate">
+                                {prod.shortTitle}
+                              </p>
+                              <p className="text-[11px] font-extrabold text-[#494551] dark:text-[#cbc4d1] tabular-nums">
+                                {formatIDR(prod.price)}
+                              </p>
+                            </div>
+                          </div>
+                          <span className="shrink-0 text-[10px] font-extrabold tracking-wide text-[#674ba7] dark:text-[#d0bcff] group-hover:translate-x-0.5 transition-transform">
+                            DETAIL →
+                          </span>
+                        </Link>
+                      ))}
+                    </div>
+                  )}
                 </div>
               );
             })}
