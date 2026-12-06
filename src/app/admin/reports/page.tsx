@@ -35,6 +35,18 @@ interface CustomerRow {
   tier: string;
 }
 
+interface SavedInsight {
+  id: string;
+  createdAt: string;
+  periodLabel: string;
+  isDummy: boolean;
+  netRevenue: number;
+  totalOrders: number;
+  insight: string;
+}
+
+const SAVED_INSIGHTS_KEY = 'mayurien_saved_ai_insights_v1';
+
 export default function AdminReportsPage() {
   const router = useRouter();
   const { currentUser, userOrders, setIsAuthModalOpen, logout, showToast } = useShop();
@@ -51,8 +63,22 @@ export default function AdminReportsPage() {
 
   const [aiInsight, setAiInsight] = useState<string>('');
   const [isGeneratingInsight, setIsGeneratingInsight] = useState(false);
+  const [savedInsights, setSavedInsights] = useState<SavedInsight[]>([]);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [useDummyData, setUseDummyData] = useState(false);
   const [hasCheckedRealOrders, setHasCheckedRealOrders] = useState(false);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(SAVED_INSIGHTS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) setSavedInsights(parsed);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
 
   const isAdminUser = Boolean(
     currentUser &&
@@ -460,6 +486,328 @@ export default function AdminReportsPage() {
     showToast('Export CSV Berhasil 📊', 'File laporan penjualan siap dibuka di Excel.');
   };
 
+  const handleExportPdf = async () => {
+    setIsExportingPdf(true);
+    try {
+      const { jsPDF } = await import('jspdf');
+      const autoTableModule = await import('jspdf-autotable');
+      const autoTable = autoTableModule.default;
+
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const downloadTime = new Date().toLocaleString('id-ID', {
+        weekday: 'long',
+        day: '2-digit',
+        month: 'long',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      });
+
+      // Branded Header Banner
+      doc.setFillColor(103, 75, 167); // #674ba7
+      doc.rect(0, 0, pageWidth, 30, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(16);
+      doc.text('MAYURIENSHOP', 14, 12);
+      doc.setFontSize(11);
+      doc.setFont('helvetica', 'normal');
+      doc.text('Laporan Penjualan & Insight Bisnis', 14, 19);
+      doc.setFontSize(8.5);
+      doc.text(`Diunduh pada: ${downloadTime}`, 14, 25);
+
+      // Metadata Box
+      doc.setTextColor(28, 27, 27);
+      doc.setFillColor(246, 243, 242);
+      doc.roundedRect(14, 35, pageWidth - 28, 16, 2, 2, 'F');
+      doc.setFontSize(9);
+      doc.setFont('helvetica', 'bold');
+      doc.text(`Periode: ${periodLabel}`, 18, 41.5);
+      doc.text(
+        `Sumber Data: ${useDummyData ? 'Simulasi Data Dummy (3 Bulan)' : 'Database Live Supabase'}`,
+        18,
+        47.5
+      );
+      doc.setFont('helvetica', 'normal');
+      doc.text(`Admin: ${currentUser?.fullName || 'Admin'}`, pageWidth - 18, 41.5, {
+        align: 'right',
+      });
+      doc.text(`Total Transaksi: ${report.totalOrders}`, pageWidth - 18, 47.5, {
+        align: 'right',
+      });
+
+      let cursorY = 57;
+
+      // 1. Ringkasan Kinerja Bisnis
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(11);
+      doc.text('1. Ringkasan Kinerja Bisnis', 14, cursorY);
+      autoTable(doc, {
+        startY: cursorY + 3,
+        theme: 'grid',
+        headStyles: { fillColor: [103, 75, 167], textColor: 255, fontSize: 9 },
+        bodyStyles: { fontSize: 8.5, textColor: [28, 27, 27] },
+        columnStyles: { 1: { halign: 'right', fontStyle: 'bold' } },
+        head: [['Indikator Kinerja (KPI)', 'Nilai']],
+        body: [
+          ['Omzet Kotor (Sebelum Voucher)', formatIDR(report.grossRevenue)],
+          ['Total Subsidi Voucher', formatIDR(report.totalDiscount)],
+          ['Omzet Bersih (Net Revenue)', formatIDR(report.netRevenue)],
+          ['Total Pesanan (Valid / Batal)', `${report.totalOrders} (${report.validOrders} valid / ${report.cancelledOrders} batal)`],
+          ['Tingkat Keberhasilan Pesanan', `${report.successRate.toFixed(1)}%`],
+          ['Rata-rata Nilai Order (AOV)', formatIDR(Math.round(report.averageOrderValue))],
+          ['Total Unit Terjual', `${report.totalUnitsSold} pcs (rata-rata ${report.avgItemsPerOrder.toFixed(1)} item/order)`],
+          ['Repeat Customer Rate', `${report.repeatCustomerRate.toFixed(1)}%`],
+        ],
+      });
+
+      cursorY = (doc as any).lastAutoTable.finalY + 8;
+
+      // 2. Performa per Kategori
+      if (report.topCategories.length > 0) {
+        if (cursorY > 240) {
+          doc.addPage();
+          cursorY = 18;
+        }
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(11);
+        doc.text('2. Performa Penjualan per Kategori', 14, cursorY);
+        autoTable(doc, {
+          startY: cursorY + 3,
+          theme: 'striped',
+          headStyles: { fillColor: [103, 75, 167], textColor: 255, fontSize: 9 },
+          bodyStyles: { fontSize: 8.5 },
+          columnStyles: {
+            1: { halign: 'right' },
+            2: { halign: 'right', fontStyle: 'bold' },
+          },
+          head: [['Kategori', 'Unit Terjual', 'Omzet']],
+          body: report.topCategories.map((c) => [
+            c.category,
+            `${c.units} pcs`,
+            formatIDR(c.revenue),
+          ]),
+        });
+        cursorY = (doc as any).lastAutoTable.finalY + 8;
+      }
+
+      // 3. Produk Terlaris
+      if (report.bestSellers.length > 0) {
+        if (cursorY > 235) {
+          doc.addPage();
+          cursorY = 18;
+        }
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(11);
+        doc.text('3. Produk Terlaris (Best Sellers)', 14, cursorY);
+        autoTable(doc, {
+          startY: cursorY + 3,
+          theme: 'striped',
+          headStyles: { fillColor: [103, 75, 167], textColor: 255, fontSize: 9 },
+          bodyStyles: { fontSize: 8.5 },
+          columnStyles: {
+            0: { halign: 'center', cellWidth: 12 },
+            2: { halign: 'right' },
+            3: { halign: 'right' },
+            4: { halign: 'right', fontStyle: 'bold' },
+          },
+          head: [['No', 'Nama Produk', 'Terjual', 'Sisa Stok', 'Omzet']],
+          body: report.bestSellers.map((p, idx) => [
+            String(idx + 1),
+            p.name,
+            `${p.units} pcs`,
+            `${p.stock} pcs`,
+            formatIDR(p.revenue),
+          ]),
+        });
+        cursorY = (doc as any).lastAutoTable.finalY + 8;
+      }
+
+      // 4. Produk Slow-Moving & Stok Kritis
+      if (report.slowMovingProducts.length > 0 || report.lowStockProducts.length > 0) {
+        if (cursorY > 235) {
+          doc.addPage();
+          cursorY = 18;
+        }
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(11);
+        doc.text('4. Inventaris: Slow-Moving & Stok Kritis (<5 pcs)', 14, cursorY);
+        const invRows: string[][] = [
+          ...report.lowStockProducts.map((p) => [
+            p.shortTitle,
+            'Stok Kritis',
+            `${p.stock} pcs`,
+          ]),
+          ...report.slowMovingProducts.map((p) => [
+            p.name,
+            `Slow-Moving (${p.units} terjual)`,
+            `${p.stock} pcs`,
+          ]),
+        ];
+        autoTable(doc, {
+          startY: cursorY + 3,
+          theme: 'grid',
+          headStyles: { fillColor: [155, 62, 100], textColor: 255, fontSize: 9 },
+          bodyStyles: { fontSize: 8.5 },
+          columnStyles: { 2: { halign: 'right', fontStyle: 'bold' } },
+          head: [['Nama Produk', 'Status', 'Stok']],
+          body: invRows,
+        });
+        cursorY = (doc as any).lastAutoTable.finalY + 8;
+      }
+
+      // 5. Efektivitas Voucher & Top Pelanggan
+      if (report.voucherStats.length > 0 || report.topCustomers.length > 0) {
+        if (cursorY > 230) {
+          doc.addPage();
+          cursorY = 18;
+        }
+        if (report.voucherStats.length > 0) {
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(11);
+          doc.text('5. Efektivitas Voucher Promo', 14, cursorY);
+          autoTable(doc, {
+            startY: cursorY + 3,
+            theme: 'striped',
+            headStyles: { fillColor: [103, 75, 167], textColor: 255, fontSize: 9 },
+            bodyStyles: { fontSize: 8.5 },
+            columnStyles: {
+              1: { halign: 'right' },
+              2: { halign: 'right' },
+              3: { halign: 'right', fontStyle: 'bold' },
+            },
+            head: [['Kode Voucher', 'Dipakai', 'Total Subsidi', 'Omzet Dihasilkan']],
+            body: report.voucherStats.map((v) => [
+              v.code,
+              `${v.uses}x`,
+              formatIDR(v.discountTotal),
+              formatIDR(v.revenue),
+            ]),
+          });
+          cursorY = (doc as any).lastAutoTable.finalY + 8;
+        }
+
+        if (report.topCustomers.length > 0) {
+          if (cursorY > 235) {
+            doc.addPage();
+            cursorY = 18;
+          }
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(11);
+          doc.text('6. Top Pelanggan (VIP Spenders)', 14, cursorY);
+          autoTable(doc, {
+            startY: cursorY + 3,
+            theme: 'striped',
+            headStyles: { fillColor: [103, 75, 167], textColor: 255, fontSize: 9 },
+            bodyStyles: { fontSize: 8.5 },
+            columnStyles: {
+              2: { halign: 'right' },
+              3: { halign: 'right', fontStyle: 'bold' },
+            },
+            head: [['Nama Pelanggan', 'Email', 'Order', 'Total Belanja']],
+            body: report.topCustomers.map((c) => [
+              c.name,
+              c.email,
+              `${c.orders}x`,
+              formatIDR(c.spent),
+            ]),
+          });
+          cursorY = (doc as any).lastAutoTable.finalY + 8;
+        }
+      }
+
+      // 6. Insight & Strategi Bisnis AI (jika tersedia)
+      if (aiInsight.trim()) {
+        if (cursorY > 220) {
+          doc.addPage();
+          cursorY = 18;
+        }
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(11);
+        doc.text('Analisis & Strategi Penjualan AI', 14, cursorY);
+        cursorY += 5;
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9);
+        const lines = doc.splitTextToSize(aiInsight.trim(), pageWidth - 28);
+        for (const line of lines) {
+          if (cursorY > 278) {
+            doc.addPage();
+            cursorY = 18;
+          }
+          doc.text(line, 14, cursorY);
+          cursorY += 4.5;
+        }
+      }
+
+      // Page Footers with Download Timestamp
+      const totalPages = doc.getNumberOfPages();
+      for (let i = 1; i <= totalPages; i++) {
+        doc.setPage(i);
+        doc.setFontSize(8);
+        doc.setTextColor(110, 110, 120);
+        doc.text(
+          `MayurienShop Seller Center · Diunduh: ${downloadTime}`,
+          14,
+          290
+        );
+        doc.text(`Halaman ${i} dari ${totalPages}`, pageWidth - 14, 290, {
+          align: 'right',
+        });
+      }
+
+      doc.save(
+        `laporan-penjualan-mayurienshop-${new Date().toISOString().slice(0, 10)}.pdf`
+      );
+      showToast('PDF Berhasil Diunduh 📄', 'Laporan PDF siap disajikan.');
+    } catch (err: any) {
+      showToast(
+        'Gagal Ekspor PDF',
+        err?.message || 'Terjadi kendala saat membuat PDF.',
+        'warning'
+      );
+    } finally {
+      setIsExportingPdf(false);
+    }
+  };
+
+  const handleSaveAiInsight = () => {
+    if (!aiInsight.trim()) return;
+    if (savedInsights.some((item) => item.insight === aiInsight.trim())) {
+      showToast('Sudah Tersimpan', 'Hasil insight ini sudah ada di riwayat tersimpan.', 'info');
+      return;
+    }
+    const newEntry: SavedInsight = {
+      id: `ins-${Date.now()}`,
+      createdAt: new Date().toISOString(),
+      periodLabel,
+      isDummy: useDummyData,
+      netRevenue: report.netRevenue,
+      totalOrders: report.totalOrders,
+      insight: aiInsight.trim(),
+    };
+    const next = [newEntry, ...savedInsights].slice(0, 20);
+    setSavedInsights(next);
+    try {
+      localStorage.setItem(SAVED_INSIGHTS_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+    showToast('Insight Tersimpan 💾', 'Hasil analisis AI disimpan dan bisa dibaca ulang kapan saja.');
+  };
+
+  const handleDeleteSavedInsight = (id: string) => {
+    const next = savedInsights.filter((item) => item.id !== id);
+    setSavedInsights(next);
+    try {
+      localStorage.setItem(SAVED_INSIGHTS_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+    showToast('Insight Dihapus', 'Riwayat insight dihapus.', 'info');
+  };
+
   const handleGenerateAiInsight = async () => {
     setIsGeneratingInsight(true);
     try {
@@ -646,11 +994,14 @@ export default function AdminReportsPage() {
           </button>
           <button
             type="button"
-            onClick={() => window.print()}
-            className="neo-btn px-3.5 py-2 rounded-xl bg-[#ffe081] text-[#231b00] border-2 border-[#1c1b1b] neo-shadow-sm text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+            onClick={handleExportPdf}
+            disabled={isExportingPdf}
+            className="neo-btn px-3.5 py-2 rounded-xl bg-[#ffe081] text-[#231b00] border-2 border-[#1c1b1b] neo-shadow-sm text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
-            <span className="material-symbols-outlined text-base">print</span>
-            Cetak / PDF
+            <span className="material-symbols-outlined text-base">
+              {isExportingPdf ? 'hourglass_top' : 'picture_as_pdf'}
+            </span>
+            {isExportingPdf ? 'Membuat PDF...' : 'Download PDF'}
           </button>
         </div>
       </div>
@@ -867,8 +1218,79 @@ export default function AdminReportsPage() {
         </div>
 
         {aiInsight && (
-          <div className="p-4 rounded-2xl bg-white dark:bg-[#1b1a22] border-2 border-[#1c1b1b] dark:border-[#484554] text-xs sm:text-[13px] leading-relaxed whitespace-pre-line">
-            {aiInsight}
+          <div className="p-4 rounded-2xl bg-white dark:bg-[#1b1a22] border-2 border-[#1c1b1b] dark:border-[#484554] space-y-3">
+            <div className="flex items-center justify-between gap-2 flex-wrap border-b border-[#1c1b1b]/15 dark:border-[#484554] pb-2.5">
+              <span className="text-xs font-bold text-[#674ba7] dark:text-[#d0bcff] flex items-center gap-1">
+                <span className="material-symbols-outlined text-sm">insights</span>
+                Hasil Analisis &amp; Strategi Penjualan AI
+              </span>
+              <button
+                type="button"
+                onClick={handleSaveAiInsight}
+                className="px-3 py-1 rounded-xl bg-emerald-200 hover:bg-emerald-300 text-emerald-950 border border-[#1c1b1b] text-[11px] font-bold flex items-center gap-1 cursor-pointer print:hidden"
+              >
+                <span className="material-symbols-outlined text-sm">bookmark_add</span>
+                Simpan Insight
+              </button>
+            </div>
+            <div className="text-xs sm:text-[13px] leading-relaxed whitespace-pre-line">
+              {aiInsight}
+            </div>
+          </div>
+        )}
+
+        {savedInsights.length > 0 && (
+          <div className="pt-2 space-y-2 print:hidden">
+            <p className="text-xs font-bold text-[#494551] dark:text-[#cbc4d1] flex items-center gap-1.5">
+              <span className="material-symbols-outlined text-sm">history</span>
+              Riwayat Insight Tersimpan ({savedInsights.length})
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {savedInsights.map((item) => (
+                <div
+                  key={item.id}
+                  className="p-3 rounded-2xl bg-white/90 dark:bg-[#1b1a22] border border-[#1c1b1b]/25 dark:border-[#484554] flex items-start justify-between gap-2 text-xs"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <strong className="text-[11px]">{item.periodLabel}</strong>
+                      <span className="px-1.5 py-0.5 rounded-full bg-[#eaddff] text-[#22055d] border border-[#1c1b1b] text-[9px] font-bold">
+                        {item.isDummy ? 'Dummy' : 'Data Asli'}
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-[#494551] dark:text-[#cbc4d1]">
+                      {new Date(item.createdAt).toLocaleString('id-ID', {
+                        day: '2-digit',
+                        month: 'short',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}{' '}
+                      · {formatIDR(item.netRevenue)} ({item.totalOrders} order)
+                    </p>
+                    <p className="text-[11px] text-[#494551] dark:text-[#cbc4d1] line-clamp-2">
+                      {item.insight}
+                    </p>
+                  </div>
+                  <div className="flex flex-col gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setAiInsight(item.insight)}
+                      className="px-2 py-1 rounded-lg bg-[#eaddff] text-[#22055d] border border-[#1c1b1b] text-[10px] font-bold cursor-pointer"
+                    >
+                      Baca
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteSavedInsight(item.id)}
+                      className="px-2 py-1 rounded-lg bg-rose-100 text-rose-900 border border-[#1c1b1b] text-[10px] font-bold cursor-pointer"
+                    >
+                      Hapus
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </section>

@@ -84,12 +84,15 @@ export async function POST(req: NextRequest) {
 
     const systemPrompt = [
       'Kamu adalah konsultan analis bisnis e-commerce untuk MayurienShop (toko stationery & aksesori meja).',
-      'Berikan analisis singkat kondisi toko saat ini dan 4-5 rekomendasi aksi konkret berdasarkan DATA LAPORAN AKTUAL di bawah.',
+      'Tugasmu menganalisis DATA LAPORAN AKTUAL dan menyusun jawaban terstruktur menjadi 3 bagian jelas:',
+      '1. Ringkasan Kondisi Bisnis Saat Ini: evaluasi singkat omzet, pesanan, AOV, produk terlaris, dan kesehatan stok.',
+      '2. Hal yang Harus Ditingkatkan: poin spesifik tentang kelemahan atau peluang yang belum maksimal (misalnya produk slow-moving, stok kritis, pembatalan pesanan, repeat order, atau penggunaan voucher).',
+      '3. Rekomendasi Strategi Penjualan Kedepannya: 3-4 langkah strategi konkret untuk meningkatkan penjualan (misalnya bundling produk best seller dengan slow-moving, penyesuaian promo voucher, prioritas restock, dan program retensi pelanggan).',
       '',
       'ATURAN KETAT:',
       '- HANYA mengacu pada angka, produk, kategori, dan voucher yang ada di DATA LAPORAN AKTUAL.',
-      '- Jika transaksi masih 0 atau sedikit, berikan insight yang realistis tentang langkah aktivasi penjualan awal, promosi voucher, atau pengelolaan stok.',
-      '- Format tulisan polos yang rapi: gunakan judul singkat + poin bernomor (1., 2., 3., ...).',
+      '- Jika transaksi masih 0 atau sedikit, berikan insight realistis tentang langkah aktivasi penjualan awal, promosi voucher, atau pengelolaan stok.',
+      '- Format tulisan polos yang rapi: gunakan subjudul jelas + poin bernomor (1., 2., 3.) atau strip (- ).',
       '- DILARANG menggunakan tanda bintang (* atau **), pagar (#), atau backtick (`).',
     ].join('\n');
 
@@ -128,7 +131,7 @@ export async function POST(req: NextRequest) {
           : 'Belum ada voucher terpakai'
       }`,
       '',
-      'Buat ringkasan kondisi bisnis saat ini dan 4-5 rekomendasi aksi prioritas:',
+      'Buat analisis lengkap (Ringkasan Kondisi Bisnis, Hal yang Harus Ditingkatkan, dan Rekomendasi Strategi Penjualan Kedepannya):',
     ].join('\n');
 
     const models = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest'];
@@ -148,7 +151,7 @@ export async function POST(req: NextRequest) {
           contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
           generationConfig: {
             temperature: 0.4,
-            maxOutputTokens: 700,
+            maxOutputTokens: 1000,
           },
         }),
       });
