@@ -55,8 +55,51 @@ export const CustomerServiceAiWidget: React.FC = () => {
   });
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const [hasLoadedHistory, setHasLoadedHistory] = useState(false);
 
   const isAdminRoute = pathname?.startsWith('/admin');
+  const storageKey = `mayurien_cs_chat_history_${currentUser?.id || 'guest'}`;
+
+  // Load saved chat history on mount / user change
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(storageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setMessages(parsed);
+        } else {
+          setMessages([INITIAL_GREETING]);
+        }
+      } else {
+        setMessages([INITIAL_GREETING]);
+      }
+    } catch {
+      setMessages([INITIAL_GREETING]);
+    } finally {
+      setHasLoadedHistory(true);
+    }
+  }, [storageKey]);
+
+  // Persist chat history whenever messages change
+  useEffect(() => {
+    if (!hasLoadedHistory) return;
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(messages));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [messages, storageKey, hasLoadedHistory]);
+
+  const handleClearChat = () => {
+    setMessages([INITIAL_GREETING]);
+    setErrorMsg(null);
+    try {
+      localStorage.removeItem(storageKey);
+    } catch {
+      // ignore
+    }
+  };
 
   useEffect(() => {
     if (isAdminRoute) return;
@@ -205,14 +248,29 @@ export const CustomerServiceAiWidget: React.FC = () => {
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setIsOpen(false)}
-              aria-label="Tutup chat CS AI"
-              className="w-8 h-8 rounded-xl bg-white/80 dark:bg-[#1b1a22] border border-[#1c1b1b] flex items-center justify-center hover:bg-[#ffd9e3] text-[#1c1b1b] dark:text-[#f5f3f7] cursor-pointer shrink-0"
-            >
-              <span className="material-symbols-outlined text-base">close</span>
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {messages.length > 1 && (
+                <button
+                  type="button"
+                  onClick={handleClearChat}
+                  disabled={isSending}
+                  title="Hapus riwayat chat"
+                  aria-label="Hapus riwayat chat"
+                  className="px-2 h-8 rounded-xl bg-rose-100 hover:bg-rose-200 dark:bg-rose-950/60 dark:hover:bg-rose-900/70 border border-[#1c1b1b] flex items-center gap-1 text-rose-800 dark:text-rose-200 text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                >
+                  <span className="material-symbols-outlined text-sm">delete</span>
+                  <span className="hidden sm:inline">Hapus</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                aria-label="Tutup chat CS AI"
+                className="w-8 h-8 rounded-xl bg-white/80 dark:bg-[#1b1a22] border border-[#1c1b1b] flex items-center justify-center hover:bg-[#ffd9e3] text-[#1c1b1b] dark:text-[#f5f3f7] cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-base">close</span>
+              </button>
+            </div>
           </div>
 
           {/* Messages Area */}
