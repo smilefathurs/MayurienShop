@@ -12,6 +12,7 @@ import {
   SHIPPING_OPTIONS,
 } from '@/data/products';
 import { api } from '@/services/api';
+import { generateDummyReportOrders } from '@/data/dummyReportOrders';
 
 type PeriodPreset = 'all' | 'today' | '7d' | '30d' | 'month' | 'custom';
 
@@ -49,6 +50,8 @@ export default function AdminReportsPage() {
 
   const [aiInsight, setAiInsight] = useState<string>('');
   const [isGeneratingInsight, setIsGeneratingInsight] = useState(false);
+  const [useDummyData, setUseDummyData] = useState(false);
+  const [hasCheckedRealOrders, setHasCheckedRealOrders] = useState(false);
 
   const isAdminUser = Boolean(
     currentUser &&
@@ -70,7 +73,15 @@ export default function AdminReportsPage() {
         api.admin.listUsers().catch(() => ({ success: false, users: [] })),
       ]);
 
-      if (ordRes.success && ordRes.orders) setOrders(ordRes.orders);
+      if (ordRes.success && ordRes.orders) {
+        setOrders(ordRes.orders);
+        if (!hasCheckedRealOrders) {
+          setHasCheckedRealOrders(true);
+          if (ordRes.orders.length === 0) {
+            setUseDummyData(true);
+          }
+        }
+      }
       if (prodRes.success && prodRes.products?.length > 0) setProducts(prodRes.products);
       if (vouchRes.success && vouchRes.vouchers) setVouchers(vouchRes.vouchers);
       if (usrRes.success && usrRes.users) setCustomers(usrRes.users);
@@ -106,8 +117,18 @@ export default function AdminReportsPage() {
     }
   }, [periodPreset, customStart, customEnd]);
 
+  const dummyOrders = useMemo(
+    () => generateDummyReportOrders(products),
+    [products]
+  );
+
+  const activeOrders = useMemo(
+    () => (useDummyData ? dummyOrders : orders),
+    [useDummyData, dummyOrders, orders]
+  );
+
   const filteredOrders = useMemo(() => {
-    if (periodPreset === 'all') return orders;
+    if (periodPreset === 'all') return activeOrders;
 
     const now = new Date();
     let startMs: number | null = null;
@@ -126,14 +147,14 @@ export default function AdminReportsPage() {
       if (customEnd) endMs = new Date(`${customEnd}T23:59:59`).getTime();
     }
 
-    return orders.filter((o) => {
+    return activeOrders.filter((o) => {
       const t = new Date(o.createdAt).getTime();
       if (Number.isNaN(t)) return true;
       if (startMs !== null && t < startMs) return false;
       if (endMs !== null && t > endMs) return false;
       return true;
     });
-  }, [orders, periodPreset, customStart, customEnd]);
+  }, [activeOrders, periodPreset, customStart, customEnd]);
 
   const report = useMemo(() => {
     const validOrders = filteredOrders.filter((o) => o.status !== 'cancelled');
@@ -583,6 +604,21 @@ export default function AdminReportsPage() {
         <div className="flex flex-wrap items-center gap-2 print:hidden">
           <button
             type="button"
+            onClick={() => {
+              setUseDummyData((prev) => !prev);
+              setAiInsight('');
+            }}
+            className={`neo-btn px-3.5 py-2 rounded-xl border-2 border-[#1c1b1b] neo-shadow-sm text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+              useDummyData
+                ? 'bg-[#fe8eb7] text-[#3e0020]'
+                : 'bg-[#f6f3f2] dark:bg-[#1b1a22] text-[#1c1b1b] dark:text-[#f5f3f7]'
+            }`}
+          >
+            <span className="material-symbols-outlined text-base">science</span>
+            {useDummyData ? 'Mode Dummy: ON (3 Bulan)' : 'Lihat Data Dummy (3 Bulan)'}
+          </button>
+          <button
+            type="button"
             onClick={fetchReportData}
             disabled={isRefreshing}
             className="neo-btn px-3.5 py-2 rounded-xl bg-white dark:bg-[#1b1a22] border-2 border-[#1c1b1b] dark:border-[#484554] neo-shadow-sm text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
@@ -610,6 +646,28 @@ export default function AdminReportsPage() {
           </button>
         </div>
       </div>
+
+      {/* Dummy Data Notice Banner */}
+      {useDummyData && (
+        <div className="p-3.5 rounded-2xl bg-[#ffe081] text-[#231b00] border-2 border-[#1c1b1b] neo-shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs print:hidden">
+          <div className="flex items-center gap-2 font-bold">
+            <span className="material-symbols-outlined text-base">science</span>
+            <span>
+              Sedang menampilkan <strong>Data Dummy Simulasi ({dummyOrders.length} pesanan dalam 3 bulan terakhir)</strong> sebagai contoh tampilan laporan.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setUseDummyData(false);
+              setAiInsight('');
+            }}
+            className="px-3 py-1.5 rounded-xl bg-white text-[#1c1b1b] border border-[#1c1b1b] font-bold text-[11px] cursor-pointer shrink-0 self-start sm:self-auto"
+          >
+            Tampilkan Data Asli ({orders.length})
+          </button>
+        </div>
+      )}
 
       {/* 1. Filter Periode */}
       <section className="p-4 rounded-2xl bg-white dark:bg-[#25242d] border-2 border-[#1c1b1b] dark:border-[#484554] neo-shadow-sm flex flex-wrap items-center justify-between gap-3 print:hidden">
