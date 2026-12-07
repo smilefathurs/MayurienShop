@@ -16,7 +16,6 @@ export const Header: React.FC = () => {
     searchQuery,
     setSearchQuery,
     setSelectedCategoryFilter,
-    applyVoucherCode,
     showToast,
     currentUser,
     setIsAuthModalOpen,
@@ -34,44 +33,22 @@ export const Header: React.FC = () => {
     navigateTo('catalog');
   };
 
-  const handleCopyPromo = () => {
-    try {
-      navigator.clipboard?.writeText('GEMAS');
-    } catch {
-      // ignore
-    }
-    applyVoucherCode('GEMAS');
-  };
-
-
-
   return (
-    <>
-      {/* Top Announcement Bar */}
+    <div className="sticky top-0 z-50">
+      {/* Top Sticky Development Notice Strip */}
       <div className="bg-[#ffe081] dark:bg-[#2a2736] text-[#231b00] dark:text-[#f5f3f7] border-b-2 border-[#1c1b1b] dark:border-[#484554] py-2 px-4 text-center text-xs sm:text-sm font-bold tracking-wide">
         <div className="max-w-7xl mx-auto flex items-center justify-center gap-2 flex-wrap">
           <span className="material-symbols-outlined text-base text-[#9b3e64] dark:text-[#fe8eb7]">
-            auto_awesome
+            construction
           </span>
           <span>
-            Gratis Ongkir se-Indonesia untuk pesanan di atas Rp 150.000! Gunakan kode:{' '}
-            <button
-              type="button"
-              onClick={handleCopyPromo}
-              className="underline decoration-2 font-extrabold text-[#674ba7] dark:text-[#d0bcff] hover:opacity-80 cursor-pointer"
-              title="Klik untuk pakai kode GEMAS"
-            >
-              GEMAS
-            </button>
-          </span>
-          <span className="material-symbols-outlined text-base text-[#9b3e64] dark:text-[#fe8eb7]">
-            auto_awesome
+            Perhatian: Website ini masih dalam tahap pengembangan — beberapa fitur &amp; data sedang disempurnakan.
           </span>
         </div>
       </div>
 
-      {/* Main Sticky Header */}
-      <header className="sticky top-0 z-50 bg-[#fcf9f8]/95 dark:bg-[#1b1a22]/95 backdrop-blur-md border-b-2 border-[#1c1b1b] dark:border-[#484554]">
+      {/* Main Header */}
+      <header className="bg-[#fcf9f8]/95 dark:bg-[#1b1a22]/95 backdrop-blur-md border-b-2 border-[#1c1b1b] dark:border-[#484554]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-3">
           {/* Brand Logo */}
           <button
@@ -280,6 +257,6 @@ export const Header: React.FC = () => {
           </div>
         )}
       </header>
-    </>
+    </div>
   );
 };
